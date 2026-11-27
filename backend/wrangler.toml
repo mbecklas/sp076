@@ -2,15 +2,19 @@ name = "sp076-shop"
 main = "src/index.js"
 compatibility_date = "2025-11-01"
 
+# Public API address. workers.dev stays on because the Stripe and Gelato webhooks point at it.
+workers_dev = true
+routes = [{ pattern = "api.sp076.com", custom_domain = true }]
+
 # Plain settings. Secrets (API keys) are NOT here: set them with
 #   npx wrangler secret put STRIPE_SECRET_KEY   (and the others listed in README.md)
 # and for local testing put them in backend/.dev.vars (gitignored).
 [vars]
 # The shop page's address. Used for Stripe's return links and for CORS.
-SITE_URL = "https://mbecklas.github.io/sp076/"
-ALLOWED_ORIGINS = "https://mbecklas.github.io,http://localhost:5174"
+SITE_URL = "https://sp076.com/"
+ALLOWED_ORIGINS = "https://sp076.com,http://localhost:5174"
 # This Worker's own public address (filled in after the first deploy); Gelato downloads the print files from here.
-WORKER_URL = "https://sp076-shop.sp076-shop.workers.dev"
+WORKER_URL = "https://api.sp076.com"
 PRICE_CENTS = "18000"
 SHIPPING_CENTS = "1200"
 CURRENCY = "eur"
@@ -19,7 +23,7 @@ SHIP_COUNTRIES = "GB,IE,NL,BE,LU,DE,FR,PT,ES,IT,AT,DK,SE,FI,PL,CZ"
 # "draft" = Gelato stores the order but prints nothing. Switch to "order" when you go live.
 GELATO_ORDER_TYPE = "draft"
 # Gelato product UID per size, copied from the chosen hoodie in Gelato's catalogue.
-GELATO_PRODUCTS = '{"S":"","M":"","L":"","XL":""}'
+GELATO_PRODUCTS = '{"S":"apparel_product_gca_t-shirt_gsc_pullover_gcu_unisex_gqa_prm_gsi_s_gco_black_gpr_4-4_as-colour_5161","M":"apparel_product_gca_t-shirt_gsc_pullover_gcu_unisex_gqa_prm_gsi_m_gco_black_gpr_4-4_as-colour_5161","L":"apparel_product_gca_t-shirt_gsc_pullover_gcu_unisex_gqa_prm_gsi_l_gco_black_gpr_4-4_as-colour_5161","XL":"apparel_product_gca_t-shirt_gsc_pullover_gcu_unisex_gqa_prm_gsi_xl_gco_black_gpr_4-4_as-colour_5161"}'
 # Gelato file types for each print area. "default" is the front; check the chosen product's print areas.
 GELATO_FRONT_FILE_TYPE = "default"
 GELATO_BACK_FILE_TYPE = "back"

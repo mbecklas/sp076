@@ -1,0 +1,12 @@
+# The public shop site: static files only, built by `node tools/build-site.mjs` into dist/.
+# Deploy from backend/ (where wrangler is installed):  npm run deploy:site
+# The site lives on the shop's own domain; the API is on api.sp076.com (backend/wrangler.toml).
+name = "sp076"
+compatibility_date = "2026-11-01"
+workers_dev = false
+routes = [{ pattern = "sp076.com", custom_domain = true }]
+
+[assets]
+directory = "../dist"
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"

@@ -8,7 +8,8 @@
     "db:remote": "wrangler d1 execute sp076 --remote --file=schema.sql",
     "upload-prints": "node scripts/upload-prints.mjs",
     "deploy": "wrangler deploy",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "deploy:site": "node ../tools/build-site.mjs && wrangler deploy -c ../site/wrangler.toml"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

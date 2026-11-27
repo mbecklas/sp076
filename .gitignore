@@ -23,3 +23,11 @@ backend/.dev.vars
 
 # marketing plans and drafts: private repo only
 marketing/
+
+shop-test.html
+
+# design briefs and mockups: private repo only
+design/
+
+# built site for Cloudflare Pages (tools/build-site.mjs)
+dist/

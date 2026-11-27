@@ -21,8 +21,9 @@ and Gelato's price per hoodie.
 - **One visitor can hold at most 2 numbers at a time**, so nobody can block the whole run.
 - **Repeated webhooks are harmless.** Orders are keyed by the Stripe session; Gelato is only called
   if the order has no Gelato id yet, and a failed Gelato call makes Stripe retry later.
-- **Print files stay private.** They live in a private R2 bucket. Gelato gets links that are signed
-  and stop working after 14 days.
+- **Print files stay private.** They ship with the Worker as static assets, but every request goes
+  through the Worker first (`run_worker_first`), so they can't be browsed. Gelato gets links that
+  are signed and stop working after 14 days.
 - **Nothing is printed by accident.** `GELATO_ORDER_TYPE = "draft"` until you change it to `"order"`.
 
 ## One-time setup
@@ -33,8 +34,9 @@ You need accounts at Cloudflare (free), Stripe and Gelato. Run these in `backend
 2. Log in to Cloudflare: `npx wrangler login`
 3. Create the database: `npx wrangler d1 create sp076`. Copy the `database_id` it prints into
    `wrangler.toml`. Then: `npm run db:remote`
-4. Create the print bucket: `npx wrangler r2 bucket create sp076-prints`. Then upload the 200 files:
-   `npm run upload-prints`
+4. Print files: nothing to do. The 200 files in `../prints` are uploaded with every `npm run deploy` as private
+   static assets (free plan, no card). The Worker only serves them through signed links. (If you ever
+   enable R2 instead, bind a bucket as `PRINTS` and run `npm run upload-prints`; the Worker prefers it.)
 5. Add the secrets (each command asks for the value):
    ```
    npx wrangler secret put STRIPE_SECRET_KEY
@@ -57,9 +59,26 @@ You need accounts at Cloudflare (free), Stripe and Gelato. Run these in `backend
    Copy its signing secret into `STRIPE_WEBHOOK_SECRET` (step 5).
 9. Gelato → Developer → Webhooks → add `https://<worker>/api/gelato/webhook?token=<GELATO_WEBHOOK_TOKEN>`
    for order status and tracking updates.
-10. Point the shop page at the Worker. In `index.html`, set
-    `<meta name="sp076-api" content="https://<worker>">`. With it empty the page stays a demo and
-    charges nothing.
+10. Deploy the site (see below). `index.html` keeps an empty `sp076-api` meta tag, which makes it a
+    demo that charges nothing; the build fills in the Worker address.
+
+## The public site
+
+The shop page is served at **https://sp076.com** by a second, static-only Worker named `sp076`,
+configured in `../site/wrangler.toml`. This shop Worker answers on **https://api.sp076.com** (and on
+its workers.dev address, where the test-mode Stripe and Gelato webhooks point). Use
+`https://api.sp076.com/api/...` for the live-mode Stripe webhook and the Gelato webhook.
+
+    npm run deploy:site
+
+This runs `../tools/build-site.mjs`, which copies only the public files into `../dist/` (never
+`prints/`, `backend/`, backups or drafts), sets the API address in the meta tag, and writes `_headers`
+with a Content-Security-Policy. The policy allows the page's inline script by its hash, so always
+deploy through this command after editing `index.html`. To build for another API address:
+`node ../tools/build-site.mjs https://<api>` (default `https://api.sp076.com`).
+
+The shop Worker's `SITE_URL` (Stripe's return address) and `ALLOWED_ORIGINS` must match the site's
+address. Update both in `wrangler.toml` and run `npm run deploy` when the site moves.
 
 ## Testing before going live
 
@@ -67,7 +86,7 @@ You need accounts at Cloudflare (free), Stripe and Gelato. Run these in `backend
 - Keep `GELATO_ORDER_TYPE = "draft"`: orders appear in Gelato's dashboard but nothing is produced or charged.
 - Locally:
   1. `cp .dev.vars.example .dev.vars` and fill it in.
-  2. `npm run db:local`, then `npm run upload-prints -- --local`.
+  2. `npm run db:local`.
   3. `npm run dev` (Worker on http://localhost:8787).
   4. `stripe listen --forward-to localhost:8787/api/stripe/webhook` (Stripe CLI).
 - `npm test` checks the Stripe signature verification and request encoding.

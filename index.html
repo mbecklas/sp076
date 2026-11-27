@@ -28,6 +28,8 @@ html,body{width:100vw;height:100vh;height:100dvh;overflow:hidden;background:var(
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 #stage{position:fixed;inset:0;overflow:hidden;background:var(--paper)}
+#loadingNote{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;font:500 13px/1 Rubik,sans-serif;letter-spacing:.04em;color:var(--ink);opacity:.55;pointer-events:none;transition:opacity .4s}
+#loadingNote.gone{opacity:0}
 #stage::after{content:"";position:absolute;inset:0;border:0 solid var(--frame);pointer-events:none;z-index:20;transition:border-width .3s cubic-bezier(.3,1.5,.5,1)}
 /* photocopy specks */
 .paper{position:absolute;inset:0;pointer-events:none;opacity:.55;background:
@@ -303,6 +305,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 
 <div id="stage">
   <div class="paper"></div>
+  <div id="loadingNote" aria-live="polite">loading the hoodie…</div>
   <div class="party" aria-hidden="true">
     <svg class="swoosh a" viewBox="0 0 1000 600" preserveAspectRatio="xMinYMax meet" id="swA"></svg>
     <svg class="swoosh b" viewBox="0 0 1000 600" preserveAspectRatio="xMinYMax meet" id="swB"></svg>
@@ -465,9 +468,9 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 </div>
 <div class="wipe" id="wipe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/DecalGeometry.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" integrity="sha384-fljlqkjWlmSFjkESkQvm77heIZpoWmXEOzlCA7kOpGUH+95Zk0yGfQieWM2q136E" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/DecalGeometry.js" integrity="sha384-1kVYnRse+4PhCbgrrDy/Xw4DRA6OSG1b8cc+Po7TxQ0NFepNvLFNZTQuL3oqEmXZ" crossorigin="anonymous"></script>
 <script>
 (() => {
 'use strict';
@@ -727,6 +730,8 @@ const logoAnchor = new THREE.Vector3();   // where the chest logo sits on the ho
 const BASE_Y = 0.12;
 hoodie.position.y = BASE_Y;
 scene.add(hoodie);
+// the drawn hoodie stays hidden while the real model loads; it only shows if the model can't load
+hoodie.children.forEach(ch => { ch.visible = false; });
 
 let shadowMesh;
 (function shadow() {
@@ -1036,11 +1041,16 @@ function redrawGarment() { drawChestPrint(state.ed); drawBackPrint(state.ed); dr
    ========================================================= */
 const MODEL = { url: 'models/hoodie.glb', height: 3.6, width: 4.4, lift: -0.2, turn: 0, chest: [0.3, 0.2], back: [0, -0.12], chestSize: 0.5, backSize: 1.45 };
 let modelLoaded = false;
+function hideLoadingNote() { const n = document.getElementById('loadingNote'); if (n) { n.classList.add('gone'); setTimeout(() => n.remove(), 500); } }
+function showDrawnHoodie() { hoodie.children.forEach(ch => { ch.visible = true; }); hideLoadingNote(); }
 function loadHoodieModel() {
-  if (!THREE.GLTFLoader) return;
+  if (!THREE.GLTFLoader) { showDrawnHoodie(); return; }
   fetch(MODEL.url, { method: 'HEAD' })
-    .then(r => { if (r.ok) new THREE.GLTFLoader().load(MODEL.url, g => useModel(g.scene), undefined, e => console.warn('Hoodie model failed to load:', e)); })
-    .catch(() => {});
+    .then(r => {
+      if (!r.ok) { showDrawnHoodie(); return; }
+      new THREE.GLTFLoader().load(MODEL.url, g => { useModel(g.scene); hideLoadingNote(); }, undefined, e => { console.warn('Hoodie model failed to load:', e); showDrawnHoodie(); });
+    })
+    .catch(showDrawnHoodie);
 }
 function useModel(root) {
   root.rotation.y = MODEL.turn; root.updateMatrixWorld(true);

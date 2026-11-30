@@ -31,6 +31,9 @@ GELATO_BACK_FILE_TYPE = "back"
 GELATO_SHIPMENT_METHOD = ""
 # Sender for shipping emails (needs RESEND_API_KEY and a verified domain at resend.com). Empty = no emails.
 EMAIL_FROM = ""
+# Notes from the "write to us" form are emailed from this address (Cloudflare Email Routing must be on
+# for sp076.com) to the secret NOTIFY_TO, which must be a verified destination address there.
+NOTIFY_FROM = "notes@sp076.com"
 
 [[d1_databases]]
 binding = "DB"
@@ -44,3 +47,7 @@ database_id = "af516461-cbbd-463e-b108-d787e705a2a0"
 directory = "../prints"
 binding = "ASSETS"
 run_worker_first = true
+
+# Sends the "write to us" notes to the owner (address in the NOTIFY_TO secret).
+[[send_email]]
+name = "NOTIFY"

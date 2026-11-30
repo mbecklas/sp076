@@ -39,3 +39,17 @@ CREATE TABLE IF NOT EXISTS orders (
 -- All 100 numbers start free.
 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100)
 INSERT OR IGNORE INTO editions (id) SELECT i FROM n;
+
+-- Notes sent from the site's "write to us" form. Kept even if the email to the owner fails.
+CREATE TABLE IF NOT EXISTS messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at INTEGER NOT NULL,
+  kind       TEXT    NOT NULL,     -- question | feedback | order
+  name       TEXT,
+  email      TEXT,                 -- optional: only if they want an answer
+  edition    INTEGER,              -- the number they were looking at
+  body       TEXT    NOT NULL,
+  ip_hash    TEXT,                 -- hashed visitor IP, for the rate limit
+  emailed    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS messages_ip ON messages (ip_hash, created_at);

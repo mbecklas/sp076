@@ -80,6 +80,20 @@ deploy through this command after editing `index.html`. To build for another API
 The shop Worker's `SITE_URL` (Stripe's return address) and `ALLOWED_ORIGINS` must match the site's
 address. Update both in `wrangler.toml` and run `npm run deploy` when the site moves.
 
+## Notes from the site ("write to us")
+
+The page's "write to us" form posts to `POST /api/message`. Every note is saved in the `messages`
+table (limits: 5 per visitor per hour, 200 a day; a hidden field catches bots). It is also emailed to
+you once email is set up:
+
+1. Cloudflare dashboard -> sp076.com -> **Email -> Email Routing** -> turn it on (it adds the MX records).
+2. Under **Destination addresses**, add your own email and click the link Cloudflare sends you.
+3. From this folder: `npx wrangler secret put NOTIFY_TO` and enter that same address.
+
+Notes come from `notes@sp076.com` (`NOTIFY_FROM`) with Reply-To set to the sender, so "reply" answers
+them. To read notes without email:
+`npx wrangler d1 execute sp076 --remote --command "SELECT * FROM messages ORDER BY id DESC LIMIT 20"`
+
 ## Testing before going live
 
 - Use Stripe **test keys** (`sk_test_…`) and pay with card `4242 4242 4242 4242`.

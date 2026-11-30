@@ -147,6 +147,16 @@ body.loud .play-hint,body.played .play-hint{display:none}
 .marker.flip span{left:auto;right:7px}
 .sheet-btn{flex:none;padding:0 18px;border:2.5px solid var(--ink);border-radius:999px;font:700 14px/1.1 var(--sans);background:var(--paper)}
 .sheet-btn:hover{background:var(--ink);color:var(--paper)}
+.note-btn{position:absolute;right:calc(var(--pad) + 52px);bottom:3px;font:400 10px var(--sans);color:var(--ink);text-decoration:underline;padding:2px 0}
+.ask{margin-top:6px;font:400 13px/1.4 var(--sans);color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+#noteForm .f-area{flex-direction:column;align-items:stretch;gap:4px}
+#noteForm .f-area label{width:auto}
+#noteForm textarea{width:100%;min-height:150px;resize:vertical;background:transparent;border:0;font:400 24px/1.15 var(--hand);color:#2C4FD1;-webkit-text-stroke:.7px currentColor;padding:0}
+#noteForm textarea:focus{outline:none}
+#noteForm .pay{flex-wrap:wrap;row-gap:8px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.note-err{margin-top:12px;font:500 13px/1.4 var(--sans);color:#D7261E}
+.note-done{margin-top:18px;font-size:34px;line-height:1.05;transform:rotate(-1.5deg)}
 .credits-btn{position:absolute;right:var(--pad);bottom:3px;font:300 10px var(--sans);color:var(--grey);text-decoration:underline;padding:2px 0}
 .credit{position:absolute;right:var(--pad);bottom:22px;max-width:min(420px,calc(100vw - 2 * var(--pad)));padding:10px 12px;background:var(--paper);border:2px solid var(--ink);font:300 11px/1.45 var(--sans);color:var(--ink);z-index:5}
 .credit[hidden]{display:none}
@@ -274,6 +284,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
   .foot{height:72px;bottom:calc(var(--pad) + 30px)}
   .side{bottom:142px}
   .credits-btn{bottom:4px}
+  .note-btn{bottom:4px}
   .credit{left:var(--pad);right:auto;bottom:22px}
   .shout{font-size:min(16vh,24vw);left:50%;top:30%}
   .swoosh{width:90vw;height:45vh}
@@ -404,6 +415,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
         <div class="need-note hand-ink" id="needNote"></div>
         <button class="cta" id="cta"><span id="ctaLbl">buy nº 042</span></button>
         <p class="small">printed to order, tracked shipping.</p>
+        <button class="ask" type="button" data-note>questions? write to us</button>
       </div>
     </aside>
 
@@ -418,6 +430,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       <button class="step" id="next" aria-label="Next number">›</button>
       <button class="sheet-btn" id="openSheet">all 100</button>
     </footer>
+    <button class="note-btn" type="button" data-note>write to us</button>
     <button class="credits-btn" id="creditsBtn" aria-expanded="false" aria-controls="credit">credits</button>
     <p class="credit" id="credit" hidden>3D hoodie: <a href="https://sketchfab.com/3d-models/hoodie-2c674228f1e946b5b8f508f8f818e130" target="_blank" rel="noopener">“Hoodie” by yogaminggames</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, recoloured with prints added<span id="mapCredit"></span></p>
   </div>
@@ -489,6 +502,36 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       </div>
     </div>
   </aside>
+  <!-- write to us -->
+  <aside class="drawer" id="noteDrawer" role="dialog" aria-modal="true" aria-labelledby="nTitle">
+    <div class="dhead"><h2 id="nTitle">write to us</h2><button class="close" id="closeNote">close</button></div>
+    <div class="dbody">
+      <form id="noteForm" novalidate>
+        <fieldset>
+          <legend>what’s it about</legend>
+          <div class="pay">
+            <label><input type="radio" name="kind" value="question" checked> a question</label>
+            <label><input type="radio" name="kind" value="feedback"> feedback</label>
+            <label><input type="radio" name="kind" value="order"> my order</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>your note</legend>
+          <div class="f f-area"><label for="nMsg">Message</label><textarea id="nMsg" maxlength="4000" required></textarea></div>
+          <div class="f"><label for="nName">Name</label><input id="nName" maxlength="100" autocomplete="name"></div>
+          <div class="f"><label for="nEmail">Email</label><input id="nEmail" type="email" maxlength="254" autocomplete="email" placeholder="if you want an answer"></div>
+          <div class="hp" aria-hidden="true"><label>Website <input id="nSite" tabindex="-1" autocomplete="off"></label></div>
+          <p class="note">We read every note. Leave your email if you want a reply; we only use it to answer you.</p>
+          <p class="note-err" id="noteErr" hidden></p>
+        </fieldset>
+        <button class="submit" id="noteSend" type="submit">send it</button>
+      </form>
+      <div id="noteDone" hidden>
+        <div class="note-done hand-ink">Got it, cheers.<br><span id="noteDoneMore">We’ll get back to you.</span></div>
+        <button class="ghost" id="noteBack" type="button">back to the hoodies</button>
+      </div>
+    </div>
+  </aside>
 </div>
 <div class="wipe" id="wipe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 
@@ -505,7 +548,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 const TOTAL = 100, PRICE = 180, SHIP = 12;
 const SEED_AVAILABLE = [3, 9, 17, 23, 31, 38, 42, 47, 56, 64, 71, 76, 88, 96]; // 14 / 100
 const API = (document.querySelector('meta[name="sp076-api"]').content || '').replace(/\/+$/, '');   // live shop if set
-const state = { ed: 42, size: null, sold: new Set(), held: new Set(), view: 'front', drawerOpen: false, sheetOpen: false };
+const state = { ed: 42, size: null, sold: new Set(), held: new Set(), view: 'front', drawerOpen: false, noteOpen: false, sheetOpen: false };
 if (!API) for (let i = 1; i <= TOTAL; i++) if (!SEED_AVAILABLE.includes(i)) state.sold.add(i);   // demo stock
 const edParam = new URLSearchParams(location.search).get('ed');
 if (edParam !== null && /^\d+$/.test(edParam)) state.ed = +edParam;   // ?ed=0 opens nº 00/00 (checked against SPECIAL below)
@@ -1536,7 +1579,34 @@ $('#cta').addEventListener('click', () => {
   openDrawer(true);
 });
 $('#closeDrawer').addEventListener('click', () => openDrawer(false));
-scrim.addEventListener('click', () => openDrawer(false));
+scrim.addEventListener('click', () => { openDrawer(false); openNote(false); });
+
+/* ---------- write to us ---------- */
+const noteDrawer = $('#noteDrawer');
+function openNote(o) {
+  state.noteOpen = o; noteDrawer.classList.toggle('open', o); scrim.classList.toggle('open', o || state.drawerOpen);
+  if (o) { $('#noteForm').hidden = false; $('#noteDone').hidden = true; $('#noteErr').hidden = true; setTimeout(() => $('#nMsg').focus({ preventScroll: true }), 470); }
+}
+document.querySelectorAll('[data-note]').forEach(b => b.addEventListener('click', () => openNote(true)));
+$('#closeNote').addEventListener('click', () => openNote(false));
+$('#noteBack').addEventListener('click', () => openNote(false));
+$('#noteForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('#noteErr'), btn = $('#noteSend'), show = t => { err.textContent = t; err.hidden = false; };
+  err.hidden = true;
+  const message = $('#nMsg').value.trim(), email = $('#nEmail').value.trim();
+  if (message.length < 3) { show('Write a little more first.'); $('#nMsg').focus(); return; }
+  if (email && !$('#nEmail').checkValidity()) { show('That email address doesn’t look right.'); $('#nEmail').focus(); return; }
+  if (!API) { show('Notes only go through on sp076.com.'); return; }
+  btn.disabled = true; btn.textContent = 'sending…';
+  try {
+    await api('/api/message', { kind: (document.querySelector('#noteForm input[name="kind"]:checked') || {}).value, message, email,
+      name: $('#nName').value.trim(), edition: state.ed, website: $('#nSite').value });
+    $('#noteDoneMore').textContent = email ? 'We’ll get back to you.' : 'No email given, so we can’t reply, but we’ll read it.';
+    $('#noteForm').reset(); $('#noteForm').hidden = true; $('#noteDone').hidden = false;
+  } catch (ex) { show(ex.message); }
+  finally { btn.disabled = false; btn.textContent = 'send it'; }
+});
 $('#form').addEventListener('submit', e => {
   e.preventDefault();
   const form = e.target, btn = $('#submit');
@@ -1626,8 +1696,8 @@ if (API) {
 
 window.addEventListener('keydown', e => {
   if (e.target.matches('input, select, textarea')) return;
-  if (e.key === 'Escape') { if (state.drawerOpen) openDrawer(false); else if (state.sheetOpen) openSheet(false); return; }
-  if (state.drawerOpen) return;
+  if (e.key === 'Escape') { if (state.noteOpen) openNote(false); else if (state.drawerOpen) openDrawer(false); else if (state.sheetOpen) openSheet(false); return; }
+  if (state.drawerOpen || state.noteOpen) return;
   if (['1', '2', '3'].includes(e.key)) { setView(['front', 'back', 'logo'][+e.key - 1]); return; }
   if (e.key === 'ArrowLeft') { e.preventDefault(); setEdition(state.ed - 1); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); setEdition(state.ed + 1); }

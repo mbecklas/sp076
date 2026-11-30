@@ -8,6 +8,7 @@
  *   POST /api/stripe/webhook    Stripe says paid / expired -> sell or free the number, send to Gelato
  *   POST /api/gelato/webhook    Gelato says shipped -> store tracking, email the customer
  *   GET  /files/...             signed, expiring links to the print files (for Gelato only)
+ *   POST /api/message           a question or feedback from the site -> stored, and emailed to the owner
  */
 
 const HOLD_SECONDS = 32 * 60;          // a number is held this long while its owner is in checkout
@@ -34,6 +35,7 @@ export default {
       else if (route === 'POST /api/checkout') res = await startCheckout(request, env);
       else if (route === 'POST /api/release') res = await releaseHold(request, env);
       else if (route === 'GET /api/order') res = await orderStatus(url, env);
+      else if (route === 'POST /api/message') res = await receiveMessage(request, env, ctx);
       else if (route === 'POST /api/stripe/webhook') return await stripeWebhook(request, env, ctx);
       else if (route === 'POST /api/gelato/webhook') return await gelatoWebhook(request, url, env);
       else if (request.method === 'GET' && url.pathname.startsWith('/files/')) return await printFile(url, env);
@@ -298,6 +300,90 @@ async function sendShippedEmail(env, order, trackingUrl, trackingCode) {
   return res.ok;
 }
 
+/* ------------------------------------------------------------------ messages */
+
+const MESSAGE_KINDS = ['question', 'feedback', 'order'];
+const MESSAGES_PER_VISITOR_PER_HOUR = 5;
+const MESSAGES_PER_DAY = 200;   // overall cap, so a flood can't fill the inbox
+const EMAIL_RE = /^[^\s@<>(),;:"\\]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+
+// Checks a note from the site's form. Returns { error } or { note } with cleaned fields.
+function parseMessage(body) {
+  if (!body || typeof body !== 'object') return { error: 'Write something first.' };
+  if (body.website) return { spam: true };                       // hidden field only bots fill in
+  const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max);
+  const text = clean(body.message, 4000);
+  const name = clean(body.name, 100).replace(/[\r\n]+/g, ' ');
+  const email = clean(body.email, 254);
+  const kind = MESSAGE_KINDS.includes(body.kind) ? body.kind : 'question';
+  const ed = Number(body.edition);
+  const edition = Number.isInteger(ed) && ed >= 0 && ed <= TEST_EDITION ? ed : null;
+  if (text.length < 3) return { error: 'Write a little more first.' };
+  if (String(body.message ?? '').length > 4000) return { error: 'That’s a long one. Keep it under 4000 characters.' };
+  if (email && !EMAIL_RE.test(email)) return { error: 'That email address doesn’t look right.' };
+  return { note: { kind, name: name || null, email: email || null, edition, text } };
+}
+
+async function receiveMessage(request, env, ctx) {
+  const parsed = parseMessage(await request.json().catch(() => null));
+  if (parsed.spam) return json({ ok: true });                    // look normal to bots, store nothing
+  if (parsed.error) return json({ error: parsed.error }, 400);
+  const { note } = parsed, t = now();
+  const ipHash = await sha256(`${env.IP_SALT || 'sp076'}:${request.headers.get('CF-Connecting-IP') || ''}`);
+  const counts = await env.DB.prepare(
+    `SELECT SUM(ip_hash = ? AND created_at > ?) AS mine, COUNT(*) AS day FROM messages WHERE created_at > ?`
+  ).bind(ipHash, t - 3600, t - 86400).first();
+  if ((counts.mine || 0) >= MESSAGES_PER_VISITOR_PER_HOUR) return json({ error: 'You’ve sent a few already. Give it an hour and try again.' }, 429);
+  if ((counts.day || 0) >= MESSAGES_PER_DAY) return json({ error: 'Our inbox is full for today. Try again tomorrow.' }, 429);
+
+  const row = await env.DB.prepare(
+    `INSERT INTO messages (created_at, kind, name, email, edition, body, ip_hash) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`
+  ).bind(t, note.kind, note.name, note.email, note.edition, note.text, ipHash).first();
+  ctx.waitUntil(notifyOwner(env, { ...note, id: row.id, at: t }).then(async ok => {
+    if (ok) await env.DB.prepare(`UPDATE messages SET emailed = 1 WHERE id = ?`).bind(row.id).run();
+  }).catch(err => console.error('message email', err.stack || err)));
+  return json({ ok: true });
+}
+
+// Emails a note to the owner through Cloudflare Email Routing (send_email binding NOTIFY).
+// NOTIFY_TO (secret) is the owner's verified address; NOTIFY_FROM is an address on the shop's domain.
+// Without them the note is only stored in D1.
+async function notifyOwner(env, note) {
+  if (!env.NOTIFY || !env.NOTIFY_TO || !env.NOTIFY_FROM) return false;
+  const { EmailMessage } = await import('cloudflare:email');
+  const raw = buildNoteEmail(env.NOTIFY_FROM, env.NOTIFY_TO, note);
+  await env.NOTIFY.send(new EmailMessage(env.NOTIFY_FROM, env.NOTIFY_TO, raw));
+  return true;
+}
+
+// A plain-text MIME email. Reply-To is the sender's address (already validated, no line breaks),
+// so the owner can answer with "reply".
+function buildNoteEmail(from, to, note) {
+  const ed = note.edition == null ? '' : (note.edition === TEST_EDITION || note.edition === 0) ? ' about nº 00/00' : ` about nº ${pad(note.edition)}`;
+  const subject = `SP076 ${note.kind}${ed}${note.name ? ` from ${note.name}` : ''}`;
+  const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+  const body = [
+    note.text, '', '—',
+    `From: ${note.name || 'no name'}${note.email ? ` <${note.email}>` : ' (no email given, so no way to reply)'}`,
+    `Kind: ${note.kind}${ed ? `, looking at${ed.replace(' about', '')}` : ''}`,
+    `Sent: ${new Date(note.at * 1000).toISOString().replace('T', ' ').slice(0, 16)} UTC, message #${note.id}`,
+  ].join('\r\n');
+  const lines = [
+    `From: SP076 site <${from}>`,
+    `To: ${to}`,
+    ...(note.email ? [`Reply-To: ${note.email}`] : []),
+    `Subject: =?UTF-8?B?${b64(subject)}?=`,
+    `Date: ${new Date(note.at * 1000).toUTCString()}`,
+    `Message-ID: <sp076-note-${note.id}-${note.at}@${from.split('@')[1]}>`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    b64(body).replace(/.{76}/g, '$&\r\n'),
+  ];
+  return lines.join('\r\n');
+}
+
 /* ------------------------------------------------------------------ print files */
 
 // Links look like /files/back/SP076-042-back.png?exp=1767225600&sig=…  and only work until exp.
@@ -382,4 +468,4 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-export { formEncode, verifyStripeSignature, hmacHex, timingSafeEqual };
+export { formEncode, verifyStripeSignature, hmacHex, timingSafeEqual, parseMessage, buildNoteEmail };

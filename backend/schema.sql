@@ -5,7 +5,7 @@
 -- One row per hoodie number. A number is either free, held while someone is
 -- in Stripe Checkout, or sold. Holds expire on their own (reserved_until).
 CREATE TABLE IF NOT EXISTS editions (
-  id             INTEGER PRIMARY KEY CHECK (id BETWEEN 1 AND 100),
+  id             INTEGER PRIMARY KEY CHECK (id BETWEEN 1 AND 100 OR id IN (210, 212)),   -- 210 Athens, 212 New York
   status         TEXT    NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'reserved', 'sold')),
   reserved_until INTEGER,          -- unix seconds; a hold past this time counts as free
   hold_token     TEXT,             -- random id for this hold, used to cancel it
@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS orders (
 -- All 100 numbers start free.
 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100)
 INSERT OR IGNORE INTO editions (id) SELECT i FROM n;
+INSERT OR IGNORE INTO editions (id) VALUES (210), (212);   -- city editions past 100
 
 -- Notes sent from the site's "write to us" form. Kept even if the email to the owner fails.
 CREATE TABLE IF NOT EXISTS messages (

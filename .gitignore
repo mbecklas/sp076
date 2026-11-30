@@ -34,3 +34,6 @@ dist/
 
 # licensed music we must not publish (the site plays its own synthesised tune)
 audio/
+
+# lines extracted from downloaded metro maps: licences not checked, keep out of the public repo
+subways/extracted/

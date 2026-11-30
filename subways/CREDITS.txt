@@ -120,3 +120,21 @@ Keep this file with the maps: the licences require crediting each author.
   Author:  FGV
   Licence: FAL http://artlibre.org/licence/lal/en
   Source:  https://commons.wikimedia.org/wiki/File:Mapa_metrovalencia.svg
+
+--- Added 2026-11-30: lines extracted from maps the owner supplied (not Wikimedia).
+--- The map designs belong to their makers; licences have not been checked yet.
+
+10-beijing-lines.png      (Beijing, nº 10; Rotterdam moved to nº 31)
+  Map by:  Chinaairlinetravel.com
+
+34-istanbul-lines.png     (Istanbul, nº 34)
+  Map by:  Jug Cerović / INAT for Metro Istanbul
+
+55-mexico-city-lines.png  (Mexico City, nº 55)
+  Map by:  UrbanRail.Net (R. Schwandl)
+
+210-athens-lines.png      (Athens, nº 210)
+  Map by:  UrbanRail.Net (R. Schwandl)
+
+212-new-york-lines.png    (New York, nº 212)
+  Map by:  MTA (New York City Subway map)

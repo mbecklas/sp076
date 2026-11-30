@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SP076 – archive 01 – 100 hoodies, 100 prints</title>
+<title>SP076 – archive 01 – 102 hoodies, 102 prints</title>
 <meta name="theme-color" content="#FFFFFF">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
@@ -390,11 +390,11 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       <div class="mark"><span class="logo-mark" aria-hidden="true"></span><h1 class="word"><i aria-hidden="true"></i><span class="sr">SP076</span></h1></div>
       <div class="top-mid">
         <div>archive 01<br><span>relaxed hoodie</span></div>
-        <div class="opt">100 pieces<br><span>100 different prints</span></div>
+        <div class="opt">102 pieces<br><span>102 different prints</span></div>
         <div class="opt">released<br><span>20.11.26</span></div>
       </div>
       <div class="top-right">
-        <div class="left"><b id="stockNum">14</b><span class="lw"> of 100</span> left</div>
+        <div class="left"><b id="stockNum">14</b><span class="lw"> of 102</span> left</div>
         <div class="dub-wrap">
         <button class="dub" id="audioBtn" aria-pressed="false" title="Play the dubplate (M)">
           <span class="disc"></span>
@@ -423,7 +423,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
         <dt>cut</dt><dd>relaxed fit, dropped shoulder, no drawcord</dd>
         <dt>print</dt><dd id="printDesc">contour, drawn from the serial</dd>
         <dt>made</dt><dd>printed to order, front and back</dd>
-        <dt>run</dt><dd>100 pieces. no repress.</dd>
+        <dt>run</dt><dd>102 pieces. no repress.</dd>
       </dl>
       <div class="blurb">
         <p>Each hoodie carries its own contour print, generated from its number. No two are the same, and when one goes, it’s gone.</p>
@@ -457,12 +457,12 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       <button class="step" id="prev" aria-label="Previous number">‹</button>
       <div class="ruler-box">
         <div class="ruler-head lbl"><span>pick your number</span><span><span id="leftNum2">14</span> unsold, shown as tall marks</span></div>
-        <div class="ruler" id="ruler" role="slider" aria-label="Edition number" aria-valuemin="1" aria-valuemax="100" aria-valuenow="42" tabindex="0">
+        <div class="ruler" id="ruler" role="slider" aria-label="Edition number" aria-valuemin="1" aria-valuemax="212" aria-valuenow="42" tabindex="0">
           <div class="marker" id="marker"><span id="markerNum">042</span></div>
         </div>
       </div>
       <button class="step" id="next" aria-label="Next number">›</button>
-      <button class="sheet-btn" id="openSheet">all 100</button>
+      <button class="sheet-btn" id="openSheet">all 102</button>
     </footer>
     <button class="note-btn" type="button" data-note>write to us</button>
     <button class="credits-btn" id="creditsBtn" aria-expanded="false" aria-controls="credit">credits</button>
@@ -473,7 +473,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
   <div class="overlay" id="sheetOv" role="dialog" aria-modal="true" aria-labelledby="sTitle">
     <div class="sheet">
       <div class="sheet-head">
-        <h2 id="sTitle">all 100 numbers</h2>
+        <h2 id="sTitle">all 102 numbers</h2>
         <button class="close" id="closeSheet">close</button>
       </div>
       <div class="grid" id="grid"></div>
@@ -580,11 +580,16 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 /* =========================================================
    STATE
    ========================================================= */
-const TOTAL = 100, PRICE = 180, SHIP = 12;
-const SEED_AVAILABLE = [3, 9, 17, 23, 31, 38, 42, 47, 56, 64, 71, 76, 88, 96]; // 14 / 100
+// 1-100, then city editions whose phone code is past 100 (Athens 210, New York 212).
+const EXTRA = [210, 212];
+const EDITIONS = [...Array.from({ length: 100 }, (_, i) => i + 1), ...EXTRA];
+const TOTAL = EDITIONS.length, PRICE = 180, SHIP = 12;
+const isEdition = n => EDITIONS.includes(n);
+const of100 = (txt, n) => n <= 100 ? `${txt}/100` : txt;   // nº 042/100, but nº 210 has no fraction
+const SEED_AVAILABLE = [3, 9, 17, 23, 31, 38, 42, 47, 56, 64, 71, 76, 88, 96, 210, 212]; // demo stock
 const API = (document.querySelector('meta[name="sp076-api"]').content || '').replace(/\/+$/, '');   // live shop if set
 const state = { ed: 42, size: null, sold: new Set(), held: new Set(), view: 'front', drawerOpen: false, noteOpen: false, sheetOpen: false };
-if (!API) for (let i = 1; i <= TOTAL; i++) if (!SEED_AVAILABLE.includes(i)) state.sold.add(i);   // demo stock
+if (!API) for (const i of EDITIONS) if (!SEED_AVAILABLE.includes(i)) state.sold.add(i);   // demo stock
 const edParam = new URLSearchParams(location.search).get('ed');
 if (edParam !== null && /^\d+$/.test(edParam)) state.ed = +edParam;   // ?ed=0 opens nº 00/00 (checked against SPECIAL below)
 
@@ -921,13 +926,13 @@ const CITY = {
   "src": "https://commons.wikimedia.org/wiki/File:Helsinki_Region_rail_transport_w_plans.svg"
  },
  "10": {
-  "code": "RT",
-  "name": "Rotterdam",
-  "file": "10-rotterdam",
-  "author": "Wiesenpinguin",
-  "lic": "CC BY-SA 4.0",
-  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-  "src": "https://commons.wikimedia.org/wiki/File:Liniennetz_Metro_Rotterdam.svg"
+  "code": "BJ",
+  "name": "Beijing",
+  "file": "10-beijing",
+  "author": "Chinaairlinetravel.com",
+  "lic": "map design © its maker",
+  "licUrl": "",
+  "src": ""
  },
  "11": {
   "code": "SP",
@@ -974,6 +979,24 @@ const CITY = {
   "licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
   "src": "https://commons.wikimedia.org/wiki/File:U-Bahn_Berlin_-_Netzplan.svg"
  },
+ "31": {
+  "code": "RT",
+  "name": "Rotterdam",
+  "file": "10-rotterdam",
+  "author": "Wiesenpinguin",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "src": "https://commons.wikimedia.org/wiki/File:Liniennetz_Metro_Rotterdam.svg"
+ },
+ "34": {
+  "code": "IS",
+  "name": "Istanbul",
+  "file": "34-istanbul",
+  "author": "Jug Cerović / INAT for Metro Istanbul",
+  "lic": "map design © its maker",
+  "licUrl": "",
+  "src": ""
+ },
  "40": {
   "code": "HA",
   "name": "Hamburg",
@@ -991,6 +1014,15 @@ const CITY = {
   "lic": "CC BY-SA 4.0",
   "licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
   "src": "https://commons.wikimedia.org/wiki/File:Metro_Kyiv_map.svg"
+ },
+ "55": {
+  "code": "MX",
+  "name": "Mexico City",
+  "file": "55-mexico-city",
+  "author": "UrbanRail.Net (R. Schwandl)",
+  "lic": "map design © its maker",
+  "licUrl": "",
+  "src": ""
  },
  "69": {
   "code": "FR",
@@ -1045,6 +1077,24 @@ const CITY = {
   "lic": "FAL",
   "licUrl": "http://artlibre.org/licence/lal/en",
   "src": "https://commons.wikimedia.org/wiki/File:Mapa_metrovalencia.svg"
+ },
+ "210": {
+  "code": "AT",
+  "name": "Athens",
+  "file": "210-athens",
+  "author": "UrbanRail.Net (R. Schwandl)",
+  "lic": "map design © its maker",
+  "licUrl": "",
+  "src": ""
+ },
+ "212": {
+  "code": "NY",
+  "name": "New York",
+  "file": "212-new-york",
+  "author": "MTA",
+  "lic": "map design © its maker",
+  "licUrl": "",
+  "src": ""
  }
 };
 // One-off pieces outside the 100 (not for sale): nº 00/00 is the owner's test hoodie with the
@@ -1054,18 +1104,18 @@ const SPECIAL = { 0: { art: 'art/00-blob.png', label: '00', name: 'hand-drawn bl
 // New drawings replacing the generated contour, one per edition (cities keep their metro map).
 // Edition -> drawing number; art is art/new-NN.png (bone lines on transparent, about 3600 px).
 // Files and this list say "new" so it's clear which numbers are already updated.
-const NEW = {   // edition: drawing; each drawing is used once, all 80 non-city numbers are done. Sheets are kept as art/new-sheet-*.
+const NEW = {   // edition: drawing; each drawing is used once, every non-city number has one; new-19, new-22, new-41 are spare since 31, 34, 55 became cities. Sheets are kept as art/new-sheet-*.
   3: 1, 5: 2, 7: 3, 12: 4, 13: 5, 14: 6,   // sheet 1: new-01…new-06
   15: 7, 16: 8, 17: 9, 18: 10, 19: 11, 23: 12, 24: 13, 25: 14, 26: 15, 27: 16, 28: 17, 29: 18,   // sheet 2: new-07…new-18
-  31: 19, 32: 20, 33: 21, 34: 22, 35: 23, 36: 24, 37: 25, 38: 26, 39: 27, 41: 28, 42: 29, 43: 30,   // sheet 3: new-19…new-30
-  45: 31, 46: 32, 47: 33, 48: 34, 49: 35, 50: 36, 51: 37, 52: 38, 53: 39, 54: 40, 55: 41, 56: 42,   // sheet 4: new-31…new-42
+  32: 20, 33: 21, 35: 23, 36: 24, 37: 25, 38: 26, 39: 27, 41: 28, 42: 29, 43: 30,   // sheet 3: new-19…new-30
+  45: 31, 46: 32, 47: 33, 48: 34, 49: 35, 50: 36, 51: 37, 52: 38, 53: 39, 54: 40, 56: 42,   // sheet 4: new-31…new-42
   57: 43, 58: 44, 59: 45, 60: 46, 61: 47, 62: 48,   // sheet 5: new-43…new-48
   63: 49, 64: 50, 65: 51, 66: 52, 67: 53, 68: 54, 70: 55, 71: 56, 72: 57, 73: 58, 74: 59, 75: 60, 76: 61, 77: 62, 78: 63, 79: 64, 80: 65, 82: 66, 83: 67, 84: 68, 85: 69, 86: 70, 87: 71, 88: 72,   // sheet 6: new-49…new-72
   90: 73, 92: 74, 94: 75, 95: 76, 97: 77, 98: 78, 99: 79, 100: 80,   // sheet 7: new-73…new-80 (its drawings 1, 6, 9, 11 left out: closest to ones already used)
 };
 const newArt = ed => NEW[ed] ? `art/new-${String(NEW[ed]).padStart(2, '0')}.png` : null;
 const specialFor = n => Object.keys(SPECIAL).map(Number).find(k => SPECIAL[k].checkout === n);
-if (!SPECIAL[state.ed] && !(state.ed >= 1 && state.ed <= TOTAL)) state.ed = 42;
+if (!SPECIAL[state.ed] && !isEdition(state.ed)) state.ed = 42;
 const specialImgs = {};
 function artImage(ed, src) {
   let im = specialImgs[ed];
@@ -1103,7 +1153,7 @@ function drawChestArt(ctx, ed, cim, forPrint) {
   ctx.lineWidth = 2.4; ctx.font = '400 86px "Reenie Beanie"'; ctx.fillText(top, 0, -8); ctx.strokeText(top, 0, -8);
   const half = Math.max(60, ctx.measureText(top).width / 2 + 6);
   ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-half, 6); ctx.quadraticCurveTo(0, 0, half + 4, 4); ctx.stroke();
-  ctx.lineWidth = 2.4; ctx.font = '400 80px "Reenie Beanie"'; const bottom = sp ? sp.label : '100';
+  ctx.lineWidth = 2.4; ctx.font = '400 80px "Reenie Beanie"'; const bottom = sp ? sp.label : ed > 100 ? 'extra' : '100';
   ctx.fillText(bottom, 0, 74); ctx.strokeText(bottom, 0, 74);
   ctx.restore();
 }
@@ -1116,7 +1166,7 @@ function drawBackArt(ctx, ed, cim, forPrint) {
   if (!forPrint) inkWear(ctx, 152, 80, 720, 720, ed + 11);
   ctx.fillStyle = forPrint ? BONE : 'rgba(232,228,218,.85)'; ctx.textAlign = 'center';
   ctx.font = '500 24px Rubik';
-  ctx.fillText(sp ? `SP076   nº ${sp.label}/${sp.label}` : city ? `SP076   ${city.code} nº ${pad(ed)}/100   ${city.name.toLowerCase()} metro` : `SP076   nº ${pad(ed)}/100`, 512, 862);
+  ctx.fillText(sp ? `SP076   nº ${sp.label}/${sp.label}` : city ? `SP076   ${city.code} nº ${of100(pad(ed), ed)}   ${city.name.toLowerCase()} metro` : `SP076   nº ${of100(pad(ed), ed)}`, 512, 862);
 }
 function drawChestPrint(ed) {
   const { ctx, c } = chestPrint; ctx.clearRect(0, 0, c.width, c.height);
@@ -1521,17 +1571,18 @@ function drawPreview() {
 
 // ruler
 const ruler = $('#ruler'), marker = $('#marker');
-for (let n = 1; n <= TOTAL; n++) {
+for (const n of EDITIONS) {
   const t = document.createElement('div'); t.className = 'tk'; t.dataset.n = n;
-  if (n === 1 || n % 10 === 0) { t.classList.add('dec'); t.dataset.l = pad(n); }
+  if (n === 1 || n % 10 === 0 || n > 100) { t.classList.add('dec'); t.dataset.l = pad(n); }
   if (n === 1 || n === 50 || n === 100) t.classList.add('keep');
   ruler.insertBefore(t, marker);
 }
 function placeMarker() {
-  marker.style.left = `${((state.ed - 0.5) / TOTAL) * 100}%`;
-  marker.classList.toggle('flip', state.ed > 90);
+  const i = Math.max(0, EDITIONS.indexOf(state.ed));
+  marker.style.left = `${((i + 0.5) / TOTAL) * 100}%`;
+  marker.classList.toggle('flip', i >= TOTAL * 0.9);
 }
-const rulerPick = e => { const r = ruler.getBoundingClientRect(); setEdition(clamp(Math.ceil(((e.clientX - r.left) / r.width) * TOTAL), 1, TOTAL)); };
+const rulerPick = e => { const r = ruler.getBoundingClientRect(); setEdition(EDITIONS[clamp(Math.ceil(((e.clientX - r.left) / r.width) * TOTAL), 1, TOTAL) - 1]); };
 let rulerDrag = false;
 ruler.addEventListener('pointerdown', e => { rulerDrag = true; ruler.setPointerCapture(e.pointerId); rulerPick(e); });
 ruler.addEventListener('pointermove', e => { if (rulerDrag) rulerPick(e); });
@@ -1540,7 +1591,7 @@ ruler.addEventListener('pointercancel', () => rulerDrag = false);
 let wheelAcc = 0;
 $('.foot').addEventListener('wheel', e => {
   e.preventDefault(); wheelAcc += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-  while (Math.abs(wheelAcc) >= 40) { setEdition(state.ed + Math.sign(wheelAcc)); wheelAcc -= 40 * Math.sign(wheelAcc); }
+  while (Math.abs(wheelAcc) >= 40) { stepEdition(Math.sign(wheelAcc)); wheelAcc -= 40 * Math.sign(wheelAcc); }
 }, { passive: false });
 
 // stock sheet with hand-drawn strikes / circle
@@ -1603,7 +1654,7 @@ $('#likeBtn').addEventListener('click', () => toggleLike());
 }
 function renderGrid() {
   grid.innerHTML = '';
-  for (let n = 1; n <= TOTAL; n++) {
+  for (const n of EDITIONS) {
     const s = isSold(n), b = document.createElement('button');
     b.className = `gc ${s ? 'sold' : 'av'}`; b.dataset.n = n;
     b.setAttribute('aria-label', `Number ${n}${CITY[n] ? `, ${CITY[n].name} edition` : ''}${s ? ', sold' : ', available'}${likes.has(n) ? ', liked' : ''}`);
@@ -1622,30 +1673,31 @@ const underline = `<svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidd
 function renderUI(stampAnim) {
   const sp = SPECIAL[state.ed], ed = state.ed, s = sp ? !(API && sp.checkout) : isSold(ed), p = sp ? sp.label : pad(ed);
   const city = CITY[ed];
-  $('#bigNum').textContent = p; $('#handNum').textContent = sp ? `${p}/${p}` : city ? `${city.code} ${ed}/100` : `${ed}/100`;
+  $('#bigNum').textContent = p; $('#handNum').textContent = sp ? `${p}/${p}` : city ? `${city.code} ${of100(ed, ed)}` : of100(ed, ed);
   $('#catNo').textContent = city ? `SP076-${p}, ${city.name} edition` : `SP076-${p}`;
   $('#prevCap').textContent = city ? `${city.name} metro` : `print ${p}`;
   $('#printDesc').textContent = sp ? sp.name : city ? `${city.name} metro lines` : NEW[ed] ? 'hand-drawn contour, one of one' : 'contour, drawn from the serial';
-  $('#mapCredit').innerHTML = city
-    ? `. ${city.name} map: <a href="${city.src}" target="_blank" rel="noopener">${city.author}</a>, <a href="${city.licUrl}" target="_blank" rel="noopener">${city.lic}</a>, lines extracted`
-    : '';
+  $('#mapCredit').innerHTML = !city ? ''
+    : city.src ? `. ${city.name} map: <a href="${city.src}" target="_blank" rel="noopener">${city.author}</a>, <a href="${city.licUrl}" target="_blank" rel="noopener">${city.lic}</a>, lines extracted`
+    : `. ${city.name} map: ${city.author}, lines extracted`;
   $('#markerNum').textContent = p; ruler.setAttribute('aria-valuenow', ed);
   $('#status').innerHTML = sp ? `<span class="avail">One-off test piece, not part of the 100.</span>`
     : state.held.has(ed) && !state.sold.has(ed)
     ? `<span class="avail held">On hold: someone is checking out. Free again within 30 min if they don't buy.</span>`
     : s
-    ? `<span class="stamp${stampAnim ? ' stamp-in' : ''}">sold<small>nº ${p} / 100</small></span>`
+    ? `<span class="stamp${stampAnim ? ' stamp-in' : ''}">sold<small>nº ${ed > 100 ? p : `${p} / 100`}</small></span>`
     : `<span class="avail">Available. Only one exists.</span>`;
   const cta = $('#cta'); cta.classList.toggle('disabled', s); cta.setAttribute('aria-disabled', s);
   $('#ctaLbl').textContent = sp ? (s ? `nº ${p}/${p} is not for sale` : `test order nº ${p}/${p}`) : state.held.has(ed) && !state.sold.has(ed) ? `nº ${p} is on hold` : s ? `nº ${p} is sold` : `buy nº ${p}`;
   ['#stockNum', '#leftNum2', '#leftNum3'].forEach(id => $(id).textContent = remaining());
-  [...ruler.querySelectorAll('.tk')].forEach((t, i) => t.classList.toggle('sold', isSold(i + 1)));
+  [...ruler.querySelectorAll('.tk')].forEach(t => t.classList.toggle('sold', isSold(+t.dataset.n)));
   placeMarker();
   renderLike();
   if (state.sheetOpen) renderGrid();
 }
 function setEdition(n) {
-  n = SPECIAL[n] ? n : clamp(n, 1, TOTAL); if (n === state.ed) return;   // ‹ from nº 001 reaches 00/00
+  if (!SPECIAL[n] && !isEdition(n)) return;
+  if (n === state.ed) return;
   state.ed = n; renderUI(true); redrawGarment(); syncEdParam();
 }
 // keep ?ed=0 in the address while a one-off piece is on screen, so a reload or shared link stays on it
@@ -1654,8 +1706,15 @@ function syncEdParam() {
   if (SPECIAL[state.ed]) u.searchParams.set('ed', state.ed); else u.searchParams.delete('ed');
   history.replaceState(null, '', u.pathname + u.search + u.hash);
 }
-$('#prev').addEventListener('click', () => setEdition(state.ed - 1));
-$('#next').addEventListener('click', () => setEdition(state.ed + 1));
+// ‹ › walk the list (… 099, 100, 210, 212); ‹ from nº 001 reaches 00/00
+function stepEdition(d) {
+  const i = EDITIONS.indexOf(state.ed);
+  if (i < 0) { if (d > 0) setEdition(EDITIONS[0]); return; }
+  if (i + d < 0) { if (SPECIAL[0]) setEdition(0); return; }
+  setEdition(EDITIONS[Math.min(TOTAL - 1, i + d)]);
+}
+$('#prev').addEventListener('click', () => stepEdition(-1));
+$('#next').addEventListener('click', () => stepEdition(1));
 $$('.vbtn').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 
 $('#sizes').addEventListener('click', e => {
@@ -1670,7 +1729,7 @@ $('#cta').addEventListener('click', () => {
   if (isSold(state.ed)) return;
   if (!state.size) { const s = $('#sizes'); s.classList.remove('need'); void s.offsetWidth; s.classList.add('need'); $('#needNote').textContent = 'pick a size first ↑'; return; }
   if (API) { startCheckout(); return; }
-  $('#oItem').textContent = `Hoodie nº ${pad(state.ed)}/100, size ${state.size}`;
+  $('#oItem').textContent = `Hoodie nº ${of100(pad(state.ed), state.ed)}, size ${state.size}`;
   $('#checkout').hidden = false; $('#confirm').hidden = true;
   openDrawer(true);
 });
@@ -1716,7 +1775,7 @@ $('#form').addEventListener('submit', e => {
     const d = new Date();
     $('#rId').textContent = `SP076-${p}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     $('#rDate').textContent = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getFullYear()).slice(2)}`;
-    $('#rItem').textContent = `Hoodie ${p}/100, ${state.size}`; $('#rStamp').textContent = `nº ${p} / 100`;
+    $('#rItem').textContent = `Hoodie ${of100(p, ed)}, ${state.size}`; $('#rStamp').textContent = `nº ${ed > 100 ? p : `${p} / 100`}`;
     $('#checkout').hidden = true; $('#confirm').hidden = false;
     renderUI(true); redrawGarment();
   }, 1100);
@@ -1774,7 +1833,7 @@ async function handleReturn() {
         state.ed = spEd ?? o.edition; syncEdParam();
         $('#rId').textContent = o.reference;
         $('#rDate').textContent = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getFullYear()).slice(2)}`;
-        $('#rItem').textContent = `Hoodie ${p}/100, ${o.size}`; $('#rStamp').textContent = `nº ${p} / 100`;
+        $('#rItem').textContent = `Hoodie ${o.edition > 100 && spEd === undefined ? p : `${p}/100`}, ${o.size}`; $('#rStamp').textContent = `nº ${o.edition > 100 && spEd === undefined ? p : `${p} / 100`}`;
         $('#thanksMsg').innerHTML = 'Paid. This number’s yours now.<br>We’ll email tracking when it ships.';
         await loadStock();
         return;
@@ -1795,8 +1854,8 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (state.noteOpen) openNote(false); else if (state.drawerOpen) openDrawer(false); else if (state.sheetOpen) openSheet(false); return; }
   if (state.drawerOpen || state.noteOpen) return;
   if (['1', '2', '3'].includes(e.key)) { setView(['front', 'back', 'logo'][+e.key - 1]); return; }
-  if (e.key === 'ArrowLeft') { e.preventDefault(); setEdition(state.ed - 1); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); setEdition(state.ed + 1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); stepEdition(-1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); stepEdition(1); }
   else if (e.key.toLowerCase() === 'l') toggleLike();
   else if (e.key.toLowerCase() === 'm') { document.body.classList.add('played'); toggleAudio(); }
 });
@@ -1851,7 +1910,7 @@ function tick(forceDt) {
   renderer.render(scene, camera);
 }
 function frame() { tick(); requestAnimationFrame(frame); }
-window.SP076 = { renderPrintFile, CITY, NEW, newArt, MODEL, audio, tick, setView, setEdition, scene, camera, renderer, hoodie, drawContour }; // dev hook for testing
+window.SP076 = { renderPrintFile, CITY, EDITIONS, NEW, newArt, MODEL, audio, tick, setView, setEdition, scene, camera, renderer, hoodie, drawContour }; // dev hook for testing
 
 resize(); renderUI(false); redrawGarment(); loadHoodieModel();
 Promise.all(['400 54px "Reenie Beanie"', '500 24px Rubik', '300 19px Rubik', '800 52px Rubik', '600 26px Rubik'].map(f => document.fonts.load(f)))

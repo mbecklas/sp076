@@ -42,7 +42,7 @@ document.getElementById('shop').addEventListener('load', async () => {
   const w = document.getElementById('shop').contentWindow;
   const api = w.SP076;
   if (!api || !api.renderPrintFile) { status('The shop page has no renderPrintFile hook.'); return; }
-  const eds = only ? only.split(',').map(Number) : Array.from({ length: 100 }, (_, i) => i + 1);
+  const eds = only ? only.split(',').map(Number) : api.EDITIONS;   // 1-100 plus city editions past 100
   const manifest = { dpi: DPI, generated: new Date().toISOString(), sides: {}, editions: [] };
   for (const [side, s] of Object.entries(SPEC)) manifest.sides[side] = { widthCm: s.cm, heightCm: s.cm, px: px(s.cm), layout: s.layout || null, note: s.note };
   let done = 0;

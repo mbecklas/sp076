@@ -19,6 +19,11 @@ const SIZES = ['S', 'M', 'L', 'XL'];
 // nº 101 is the owner's test hoodie (shown on the site as 00/00). It is not one of the 100: it skips the
 // stock table, can be bought again and again, and only works while Gelato orders are drafts.
 const TEST_EDITION = 101;
+// 1-100, plus city editions whose phone code is past 100 (Athens 210, New York 212). Keep in step with index.html.
+const EXTRA_EDITIONS = [210, 212];
+const TOTAL_EDITIONS = 100 + EXTRA_EDITIONS.length;
+const isEdition = n => Number.isInteger(n) && ((n >= 1 && n <= 100) || EXTRA_EDITIONS.includes(n));
+const of100 = n => n <= 100 ? `${pad(n)}/100` : pad(n);
 const testOpen = env => (env.GELATO_ORDER_TYPE || 'draft') === 'draft';
 const pad = n => String(n).padStart(3, '0');
 const now = () => Math.floor(Date.now() / 1000);
@@ -58,7 +63,7 @@ async function listEditions(env) {
   ).bind(t).all();
   const sold = results.filter(r => r.status === 'sold').map(r => r.id);
   const held = results.filter(r => r.status === 'reserved').map(r => r.id);
-  return json({ total: 100, sold, held, available: 100 - sold.length - held.length }, 200, { 'Cache-Control': 'no-store' });
+  return json({ total: TOTAL_EDITIONS, sold, held, available: TOTAL_EDITIONS - sold.length - held.length }, 200, { 'Cache-Control': 'no-store' });
 }
 
 /* ------------------------------------------------------------------ checkout */
@@ -67,7 +72,7 @@ async function startCheckout(request, env) {
   const body = await request.json().catch(() => ({}));
   const edition = Number(body.edition), size = String(body.size || '').toUpperCase();
   const isTest = edition === TEST_EDITION && testOpen(env);
-  if (!isTest && (!Number.isInteger(edition) || edition < 1 || edition > 100)) return json({ error: 'Pick a number from 1 to 100.' }, 400);
+  if (!isTest && !isEdition(edition)) return json({ error: `Pick a number from 1 to 100, or ${EXTRA_EDITIONS.join(' or ')}.` }, 400);
   if (!SIZES.includes(size)) return json({ error: 'Pick a size: S, M, L or XL.' }, 400);
   if (isTest) return json(await createCheckoutSession(env, edition, size, 'test', now()));
 
@@ -110,7 +115,7 @@ async function createCheckoutSession(env, edition, size, hold, t) {
           unit_amount: Number(env.PRICE_CENTS),
           product_data: test
             ? { name: 'SP076 hoodie nº 00/00 (test piece)', description: `Size ${size}. Owner's test hoodie, sent to Gelato as nº 101.` }
-            : { name: `SP076 hoodie nº ${pad(edition)}/100`, description: `Size ${size}. One of one: this number is never made again.` },
+            : { name: `SP076 hoodie nº ${of100(edition)}`, description: `Size ${size}. One of one: this number is never made again.` },
         },
       }],
       shipping_address_collection: { allowed_countries: env.SHIP_COUNTRIES.split(',').map(s => s.trim()) },

@@ -1439,8 +1439,14 @@ function renderUI(stampAnim) {
   if (state.sheetOpen) renderGrid();
 }
 function setEdition(n) {
-  n = clamp(n, 1, TOTAL); if (n === state.ed) return;
-  state.ed = n; renderUI(true); redrawGarment();
+  n = SPECIAL[n] ? n : clamp(n, 1, TOTAL); if (n === state.ed) return;   // ‹ from nº 001 reaches 00/00
+  state.ed = n; renderUI(true); redrawGarment(); syncEdParam();
+}
+// keep ?ed=0 in the address while a one-off piece is on screen, so a reload or shared link stays on it
+function syncEdParam() {
+  const u = new URL(location.href);
+  if (SPECIAL[state.ed]) u.searchParams.set('ed', state.ed); else u.searchParams.delete('ed');
+  history.replaceState(null, '', u.pathname + u.search + u.hash);
 }
 $('#prev').addEventListener('click', () => setEdition(state.ed - 1));
 $('#next').addEventListener('click', () => setEdition(state.ed + 1));
@@ -1518,6 +1524,7 @@ async function handleReturn() {
     const ed = Number(q.get('edition'));
     try { await api('/api/release', { hold: q.get('hold') }); } catch (err) { console.warn(err.message); }
     if (ed) state.ed = specialFor(ed) ?? ed;
+    syncEdParam();
     await loadStock();
     $('#needNote').textContent = 'checkout cancelled, the number is free again';
     return;
@@ -1531,7 +1538,7 @@ async function handleReturn() {
       if (o.status !== 'pending') {
         const spEd = specialFor(o.edition), d = new Date(o.created_at * 1000);
         const p = spEd !== undefined ? SPECIAL[spEd].label : pad(o.edition);
-        state.ed = spEd ?? o.edition;
+        state.ed = spEd ?? o.edition; syncEdParam();
         $('#rId').textContent = o.reference;
         $('#rDate').textContent = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getFullYear()).slice(2)}`;
         $('#rItem').textContent = `Hoodie ${p}/100, ${o.size}`; $('#rStamp').textContent = `nº ${p} / 100`;

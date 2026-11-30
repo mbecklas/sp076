@@ -486,6 +486,8 @@ const SEED_AVAILABLE = [3, 9, 17, 23, 31, 38, 42, 47, 56, 64, 71, 76, 88, 96]; /
 const API = (document.querySelector('meta[name="sp076-api"]').content || '').replace(/\/+$/, '');   // live shop if set
 const state = { ed: 42, size: null, sold: new Set(), held: new Set(), view: 'front', drawerOpen: false, sheetOpen: false };
 if (!API) for (let i = 1; i <= TOTAL; i++) if (!SEED_AVAILABLE.includes(i)) state.sold.add(i);   // demo stock
+const edParam = new URLSearchParams(location.search).get('ed');
+if (edParam !== null && /^\d+$/.test(edParam)) state.ed = +edParam;   // ?ed=0 opens nº 00/00 (checked against SPECIAL below)
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -946,8 +948,22 @@ const CITY = {
   "src": "https://commons.wikimedia.org/wiki/File:Mapa_metrovalencia.svg"
  }
 };
+// One-off pieces outside the 100 (not for sale): nº 00/00 is the owner's test hoodie with the
+// hand-drawn blob. Only shown with ?ed=0; art is drawn in bone on a transparent PNG.
+// checkout: the number the shop backend knows it by (101 is its test number, drafts only).
+const SPECIAL = { 0: { art: 'art/00-blob.png', label: '00', name: 'hand-drawn blob', checkout: 101 } };
+const specialFor = n => Object.keys(SPECIAL).map(Number).find(k => SPECIAL[k].checkout === n);
+if (!SPECIAL[state.ed] && !(state.ed >= 1 && state.ed <= TOTAL)) state.ed = 42;
+const specialImgs = {};
+function specialImage(ed) {
+  const sp = SPECIAL[ed]; if (!sp) return null;
+  let im = specialImgs[ed];
+  if (!im) { im = specialImgs[ed] = new Image(); im.onload = () => { if (state.ed === ed) redrawGarment(); }; im.src = sp.art; }
+  return im.complete && im.naturalWidth ? im : null;
+}
 const cityImgs = {};
 function cityImage(ed) {
+  if (SPECIAL[ed]) return specialImage(ed);
   const c = CITY[ed]; if (!c) return null;
   let im = cityImgs[ed];
   if (!im) { im = cityImgs[ed] = new Image(); im.onload = () => { if (state.ed === ed) redrawGarment(); }; im.src = `subways/lines/${c.file}-lines.png`; }
@@ -962,28 +978,31 @@ function drawFit(ctx, im, cx, cy, bw, bh, bold) {
 // The chest and back artwork, drawn in 512 px (chest) and 1024 px (back) design space.
 // forPrint = true is the production file: no simulated wear, solid ink.
 function drawChestArt(ctx, ed, cim, forPrint) {
-  const city = CITY[ed];
-  if (city) { if (cim) drawFit(ctx, cim, 256, 185, 360, 330, 2.2); }
+  const city = CITY[ed], sp = SPECIAL[ed];
+  if (sp) { if (cim) drawFit(ctx, cim, 256, 190, 320, 300, 0); }
+  else if (city) { if (cim) drawFit(ctx, cim, 256, 185, 360, 330, 2.2); }
   else drawContour(ctx, ed, 256, 190, 300, BONE, null, 3, 4);
   if (!forPrint) inkWear(ctx, 90, 30, 330, 330, ed + 3);
   // hand-numbered fraction underneath, like the sketch
   ctx.fillStyle = BONE; ctx.strokeStyle = BONE; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
   ctx.save(); ctx.translate(262, 410); ctx.rotate(-0.05);
-  const top = city ? `${city.code} ${ed}` : String(ed);
+  const top = sp ? sp.label : city ? `${city.code} ${ed}` : String(ed);
   ctx.lineWidth = 2.4; ctx.font = '400 86px "Reenie Beanie"'; ctx.fillText(top, 0, -8); ctx.strokeText(top, 0, -8);
   const half = Math.max(60, ctx.measureText(top).width / 2 + 6);
   ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-half, 6); ctx.quadraticCurveTo(0, 0, half + 4, 4); ctx.stroke();
-  ctx.lineWidth = 2.4; ctx.font = '400 80px "Reenie Beanie"'; ctx.fillText('100', 0, 74); ctx.strokeText('100', 0, 74);
+  ctx.lineWidth = 2.4; ctx.font = '400 80px "Reenie Beanie"'; const bottom = sp ? sp.label : '100';
+  ctx.fillText(bottom, 0, 74); ctx.strokeText(bottom, 0, 74);
   ctx.restore();
 }
 function drawBackArt(ctx, ed, cim, forPrint) {
-  const city = CITY[ed];
-  if (city) { if (cim) drawFit(ctx, cim, 512, 430, 800, 760, 1.8); }
+  const city = CITY[ed], sp = SPECIAL[ed];
+  if (sp) { if (cim) drawFit(ctx, cim, 512, 440, 760, 720, 0); }
+  else if (city) { if (cim) drawFit(ctx, cim, 512, 430, 800, 760, 1.8); }
   else drawContour(ctx, ed, 512, 440, 720, BONE, null, 2.4, 5);
   if (!forPrint) inkWear(ctx, 152, 80, 720, 720, ed + 11);
   ctx.fillStyle = forPrint ? BONE : 'rgba(232,228,218,.85)'; ctx.textAlign = 'center';
   ctx.font = '500 24px Rubik';
-  ctx.fillText(city ? `SP076   ${city.code} nº ${pad(ed)}/100   ${city.name.toLowerCase()} metro` : `SP076   nº ${pad(ed)}/100`, 512, 862);
+  ctx.fillText(sp ? `SP076   nº ${sp.label}/${sp.label}` : city ? `SP076   ${city.code} nº ${pad(ed)}/100   ${city.name.toLowerCase()} metro` : `SP076   nº ${pad(ed)}/100`, 512, 862);
 }
 function drawChestPrint(ed) {
   const { ctx, c } = chestPrint; ctx.clearRect(0, 0, c.width, c.height);
@@ -1002,8 +1021,8 @@ function drawBackPrint(ed) {
 async function renderPrintFile(ed, side, px, layout) {
   await Promise.all(['400 86px "Reenie Beanie"', '500 24px Rubik'].map(f => document.fonts.load(f)));
   let cim = null;
-  if (CITY[ed]) {
-    cim = new Image(); cim.src = `subways/lines/${CITY[ed].file}-lines.png`;
+  if (SPECIAL[ed] || CITY[ed]) {
+    cim = new Image(); cim.src = SPECIAL[ed] ? SPECIAL[ed].art : `subways/lines/${CITY[ed].file}-lines.png`;
     await cim.decode();
   }
   const design = side === 'back' ? 1024 : 512, c = document.createElement('canvas');
@@ -1340,8 +1359,9 @@ function pulse(dt) {
 const prev = $('#printPrev'), pctx = prev.getContext('2d');
 function drawPreview() {
   pctx.fillStyle = '#ECEBE7'; pctx.fillRect(0, 0, prev.width, prev.height);
-  const cim = CITY[state.ed] && cityImage(state.ed);
-  if (CITY[state.ed]) { if (cim) drawFit(pctx, cim, 84, 84, 152, 152, 0.6); }
+  const cim = (CITY[state.ed] || SPECIAL[state.ed]) && cityImage(state.ed);
+  if (SPECIAL[state.ed]) { if (cim) { pctx.fillStyle = INK; pctx.fillRect(0, 0, prev.width, prev.height); drawFit(pctx, cim, 84, 84, 152, 152, 0); } }
+  else if (CITY[state.ed]) { if (cim) drawFit(pctx, cim, 84, 84, 152, 152, 0.6); }
   else drawContour(pctx, state.ed, 84, 84, 156, INK, '#ECEBE7', 1.4, 4);
 }
 
@@ -1395,23 +1415,24 @@ sheetOv.addEventListener('click', e => { if (e.target === sheetOv) openSheet(fal
 
 const underline = `<svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 5 Q30 2 55 4.5 T98 3" fill="none" stroke="${BLUE}" stroke-width="2" stroke-linecap="round"/></svg>`;
 function renderUI(stampAnim) {
-  const ed = state.ed, s = isSold(ed), p = pad(ed);
+  const sp = SPECIAL[state.ed], ed = state.ed, s = sp ? !(API && sp.checkout) : isSold(ed), p = sp ? sp.label : pad(ed);
   const city = CITY[ed];
-  $('#bigNum').textContent = p; $('#handNum').textContent = city ? `${city.code} ${ed}/100` : `${ed}/100`;
+  $('#bigNum').textContent = p; $('#handNum').textContent = sp ? `${p}/${p}` : city ? `${city.code} ${ed}/100` : `${ed}/100`;
   $('#catNo').textContent = city ? `SP076-${p}, ${city.name} edition` : `SP076-${p}`;
   $('#prevCap').textContent = city ? `${city.name} metro` : `print ${p}`;
-  $('#printDesc').textContent = city ? `${city.name} metro lines` : 'contour, drawn from the serial';
+  $('#printDesc').textContent = sp ? sp.name : city ? `${city.name} metro lines` : 'contour, drawn from the serial';
   $('#mapCredit').innerHTML = city
     ? `. ${city.name} map: <a href="${city.src}" target="_blank" rel="noopener">${city.author}</a>, <a href="${city.licUrl}" target="_blank" rel="noopener">${city.lic}</a>, lines extracted`
     : '';
   $('#markerNum').textContent = p; ruler.setAttribute('aria-valuenow', ed);
-  $('#status').innerHTML = state.held.has(ed) && !state.sold.has(ed)
+  $('#status').innerHTML = sp ? `<span class="avail">One-off test piece, not part of the 100.</span>`
+    : state.held.has(ed) && !state.sold.has(ed)
     ? `<span class="avail held">On hold: someone is checking out. Free again within 30 min if they don't buy.</span>`
     : s
     ? `<span class="stamp${stampAnim ? ' stamp-in' : ''}">sold<small>nº ${p} / 100</small></span>`
     : `<span class="avail">Available. Only one exists.</span>`;
   const cta = $('#cta'); cta.classList.toggle('disabled', s); cta.setAttribute('aria-disabled', s);
-  $('#ctaLbl').textContent = state.held.has(ed) && !state.sold.has(ed) ? `nº ${p} is on hold` : s ? `nº ${p} is sold` : `buy nº ${p}`;
+  $('#ctaLbl').textContent = sp ? (s ? `nº ${p}/${p} is not for sale` : `test order nº ${p}/${p}`) : state.held.has(ed) && !state.sold.has(ed) ? `nº ${p} is on hold` : s ? `nº ${p} is sold` : `buy nº ${p}`;
   ['#stockNum', '#leftNum2', '#leftNum3'].forEach(id => $(id).textContent = remaining());
   [...ruler.querySelectorAll('.tk')].forEach((t, i) => t.classList.toggle('sold', isSold(i + 1)));
   placeMarker();
@@ -1481,7 +1502,7 @@ async function startCheckout() {
   const lbl = $('#ctaLbl'), ed = state.ed;
   lbl.textContent = 'opening checkout…';
   try {
-    const { url } = await api('/api/checkout', { edition: ed, size: state.size });
+    const { url } = await api('/api/checkout', { edition: SPECIAL[ed] ? SPECIAL[ed].checkout : ed, size: state.size });
     location.href = url;                                   // Stripe's payment page
   } catch (err) {
     $('#needNote').textContent = err.message;
@@ -1496,7 +1517,7 @@ async function handleReturn() {
   if (kind === 'cancelled') {
     const ed = Number(q.get('edition'));
     try { await api('/api/release', { hold: q.get('hold') }); } catch (err) { console.warn(err.message); }
-    if (ed) state.ed = ed;
+    if (ed) state.ed = specialFor(ed) ?? ed;
     await loadStock();
     $('#needNote').textContent = 'checkout cancelled, the number is free again';
     return;
@@ -1508,8 +1529,9 @@ async function handleReturn() {
     for (let i = 0; i < 15; i++) {                         // Stripe's webhook usually lands within seconds
       const o = await api(`/api/order?session_id=${encodeURIComponent(id)}`).catch(() => ({ status: 'pending' }));
       if (o.status !== 'pending') {
-        const p = pad(o.edition), d = new Date(o.created_at * 1000);
-        state.ed = o.edition;
+        const spEd = specialFor(o.edition), d = new Date(o.created_at * 1000);
+        const p = spEd !== undefined ? SPECIAL[spEd].label : pad(o.edition);
+        state.ed = spEd ?? o.edition;
         $('#rId').textContent = o.reference;
         $('#rDate').textContent = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getFullYear()).slice(2)}`;
         $('#rItem').textContent = `Hoodie ${p}/100, ${o.size}`; $('#rStamp').textContent = `nº ${p} / 100`;

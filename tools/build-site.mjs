@@ -23,6 +23,9 @@ for (const p of ['brand', 'models', 'audio']) cpSync(join(ROOT, p), join(DIST, p
 mkdirSync(join(DIST, 'subways/lines'), { recursive: true });
 cpSync(join(ROOT, 'subways/CREDITS.txt'), join(DIST, 'subways/CREDITS.txt'));
 cpSync(join(ROOT, 'favicon.ico'), join(DIST, 'favicon.ico'));
+// One-off art (nº 00/00), PNGs only.
+mkdirSync(join(DIST, 'art'));
+for (const f of readdirSync(join(ROOT, 'art')).filter(f => f.endsWith('.png'))) cpSync(join(ROOT, 'art', f), join(DIST, 'art', f));
 for (const f of readdirSync(join(ROOT, 'subways/lines')).filter(f => f.endsWith('-lines.png') && !f.startsWith('_'))) {
   cpSync(join(ROOT, 'subways/lines', f), join(DIST, 'subways/lines', f));
 }

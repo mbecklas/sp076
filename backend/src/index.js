@@ -15,6 +15,10 @@ const CHECKOUT_SECONDS = 31 * 60;      // Stripe's session ends before the hold 
 const MAX_HOLDS_PER_VISITOR = 2;
 const FILE_LINK_SECONDS = 14 * 24 * 3600;
 const SIZES = ['S', 'M', 'L', 'XL'];
+// nº 101 is the owner's test hoodie (shown on the site as 00/00). It is not one of the 100: it skips the
+// stock table, can be bought again and again, and only works while Gelato orders are drafts.
+const TEST_EDITION = 101;
+const testOpen = env => (env.GELATO_ORDER_TYPE || 'draft') === 'draft';
 const pad = n => String(n).padStart(3, '0');
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -60,8 +64,10 @@ async function listEditions(env) {
 async function startCheckout(request, env) {
   const body = await request.json().catch(() => ({}));
   const edition = Number(body.edition), size = String(body.size || '').toUpperCase();
-  if (!Number.isInteger(edition) || edition < 1 || edition > 100) return json({ error: 'Pick a number from 1 to 100.' }, 400);
+  const isTest = edition === TEST_EDITION && testOpen(env);
+  if (!isTest && (!Number.isInteger(edition) || edition < 1 || edition > 100)) return json({ error: 'Pick a number from 1 to 100.' }, 400);
   if (!SIZES.includes(size)) return json({ error: 'Pick a size: S, M, L or XL.' }, 400);
+  if (isTest) return json(await createCheckoutSession(env, edition, size, 'test', now()));
 
   const t = now(), ipHash = await sha256(`${env.IP_SALT || 'sp076'}:${request.headers.get('CF-Connecting-IP') || ''}`);
   const mine = await env.DB.prepare(
@@ -81,7 +87,17 @@ async function startCheckout(request, env) {
   }
 
   try {
-    const site = env.SITE_URL;
+    const out = await createCheckoutSession(env, edition, size, hold, t);
+    await env.DB.prepare(`UPDATE editions SET session_id = ? WHERE id = ? AND hold_token = ?`).bind(out.sessionId, edition, hold).run();
+    return json({ url: out.url, hold, holdUntil: t + HOLD_SECONDS });
+  } catch (err) {
+    await env.DB.prepare(`UPDATE editions SET status = 'available', reserved_until = NULL, hold_token = NULL WHERE id = ? AND hold_token = ?`).bind(edition, hold).run();
+    throw err;
+  }
+}
+
+async function createCheckoutSession(env, edition, size, hold, t) {
+    const site = env.SITE_URL, test = edition === TEST_EDITION;
     const session = await stripe(env, 'POST', '/v1/checkout/sessions', {
       mode: 'payment',
       client_reference_id: hold,
@@ -90,7 +106,9 @@ async function startCheckout(request, env) {
         price_data: {
           currency: env.CURRENCY,
           unit_amount: Number(env.PRICE_CENTS),
-          product_data: { name: `SP076 hoodie nº ${pad(edition)}/100`, description: `Size ${size}. One of one: this number is never made again.` },
+          product_data: test
+            ? { name: 'SP076 hoodie nº 00/00 (test piece)', description: `Size ${size}. Owner's test hoodie, sent to Gelato as nº 101.` }
+            : { name: `SP076 hoodie nº ${pad(edition)}/100`, description: `Size ${size}. One of one: this number is never made again.` },
         },
       }],
       shipping_address_collection: { allowed_countries: env.SHIP_COUNTRIES.split(',').map(s => s.trim()) },
@@ -102,12 +120,7 @@ async function startCheckout(request, env) {
       success_url: `${site}?order=paid&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${site}?order=cancelled&hold=${hold}&edition=${edition}`,
     });
-    await env.DB.prepare(`UPDATE editions SET session_id = ? WHERE id = ? AND hold_token = ?`).bind(session.id, edition, hold).run();
-    return json({ url: session.url, hold, holdUntil: t + HOLD_SECONDS });
-  } catch (err) {
-    await env.DB.prepare(`UPDATE editions SET status = 'available', reserved_until = NULL, hold_token = NULL WHERE id = ? AND hold_token = ?`).bind(edition, hold).run();
-    throw err;
-  }
+    return { url: session.url, sessionId: session.id, hold };
 }
 
 async function releaseHold(request, env) {
@@ -136,6 +149,12 @@ async function orderStatus(url, env) {
     `SELECT edition, size, reference, created_at, gelato_status, tracking_url FROM orders WHERE id = ?`
   ).bind(id).first();
   if (order) return json({ status: order.tracking_url ? 'shipped' : 'paid', ...order });
+  if (/^cs_[A-Za-z0-9_]+$/.test(id)) {            // the test hoodie has no order row: ask Stripe instead
+    const s = await stripe(env, 'GET', `/v1/checkout/sessions/${id}`).catch(() => null);
+    if (s && s.metadata && Number(s.metadata.edition) === TEST_EDITION && s.payment_status === 'paid') {
+      return json({ status: 'paid', edition: TEST_EDITION, size: s.metadata.size, reference: `SP076-101-${id.slice(-4).toUpperCase()}`, created_at: s.created });
+    }
+  }
   return json({ status: 'pending' });   // Stripe's webhook hasn't arrived yet; the page asks again
 }
 
@@ -169,6 +188,16 @@ async function recordPaidOrder(session, env) {
   const details = session.customer_details || {};
   const ship = (session.collected_information && session.collected_information.shipping_details) || session.shipping_details || {};
   const reference = `SP076-${pad(edition)}-${session.id.slice(-4).toUpperCase()}`;
+
+  if (edition === TEST_EDITION) {                 // test hoodie: straight to a Gelato draft, nothing stored
+    if (!testOpen(env)) throw new Error('Test hoodie paid while Gelato orders are live; not sent.');
+    const g = await createGelatoOrder({
+      edition, size, reference, email: details.email || null, name: ship.name || details.name || null, phone: details.phone || null,
+      address_json: JSON.stringify(ship.address || details.address || {}), currency: session.currency,
+    }, env);
+    console.log('Test hoodie Gelato draft', g.id, reference);
+    return;
+  }
 
   // Sell the number and store the order together. INSERT OR IGNORE makes a repeated webhook harmless.
   await env.DB.batch([
@@ -217,6 +246,12 @@ async function createGelatoOrder(order, env) {
     },
   };
   if (env.GELATO_SHIPMENT_METHOD) body.shipmentMethodUid = env.GELATO_SHIPMENT_METHOD;
+  // Gelato has no field for the print method (support, 30.11.26), so we ask in the order's metadata
+  // (max 100 characters per value). Not a customer note: those get printed on the packing insert.
+  body.metadata = [
+    { key: 'print_method_request', value: 'Please print DTG on front and back. We prefer to wait over DTF.' },
+    { key: 'edition', value: `SP076 ${order.edition === TEST_EDITION ? '00/00 (test, 101)' : `${pad(order.edition)}/100`}` },
+  ];
   const res = await fetch(env.GELATO_API_URL || 'https://order.gelatoapis.com/v4/orders', {   // override only for local testing
     method: 'POST', headers: { 'X-API-KEY': env.GELATO_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });

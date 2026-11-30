@@ -49,7 +49,8 @@ document.getElementById('shop').addEventListener('load', async () => {
   try {
     for (const ed of eds) {
       const city = api.CITY[ed];
-      const entry = { edition: ed, city: city ? { code: city.code, name: city.name, mapAuthor: city.author, licence: city.lic, source: city.src } : null, files: {} };
+      const art = city ? 'metro map' : api.NEW && api.NEW[ed] ? api.newArt(ed) : 'old generated contour';   // "new" = already updated
+      const entry = { edition: ed, art, city: city ? { code: city.code, name: city.name, mapAuthor: city.author, licence: city.lic, source: city.src } : null, files: {} };
       for (const side of Object.keys(SPEC).filter(x => sides.includes(x))) {
         const canvas = await api.renderPrintFile(ed, side, px(SPEC[side].cm), SPEC[side].layout);
         const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
@@ -62,6 +63,10 @@ document.getElementById('shop').addEventListener('load', async () => {
       for (const side of Object.keys(SPEC)) entry.files[side] = `${side}/SP076-${pad(ed)}-${side}.png`;   // sides not re-rendered keep their file
       manifest.editions.push(entry);
       status(`Rendered ${++done} of ${eds.length}`);
+    }
+    if (only) {   // a partial run keeps the other editions' entries from the last manifest
+      const old = await fetch('../prints/manifest.json').then(r => r.ok ? r.json() : null).catch(() => null);
+      if (old) manifest.editions = old.editions.filter(e => !eds.includes(e.edition)).concat(manifest.editions).sort((a, b) => a.edition - b.edition);
     }
     const res = await fetch(`${SAVE_URL}?name=manifest.json`, { method: 'POST', body: JSON.stringify(manifest, null, 2) });
     if (!res.ok) throw new Error('saving manifest failed');

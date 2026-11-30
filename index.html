@@ -1109,7 +1109,8 @@ function drawChestArt(ctx, ed, cim, forPrint) {
 }
 function drawBackArt(ctx, ed, cim, forPrint) {
   const city = CITY[ed], sp = SPECIAL[ed];
-  if (sp || NEW[ed]) { if (cim) drawFit(ctx, cim, 512, 440, 760, 720, 0); }
+  if (sp) { if (cim) drawFit(ctx, cim, 512, 440, 760, 720, 0); }
+  else if (NEW[ed]) { if (cim) drawFit(ctx, cim, 512, 440, 700, 665, 0); }   // drawings are cropped tight, so a bit smaller than the box the old contour sat in
   else if (city) { if (cim) drawFit(ctx, cim, 512, 430, 800, 760, 1.8); }
   else drawContour(ctx, ed, 512, 440, 720, BONE, null, 2.4, 5);
   if (!forPrint) inkWear(ctx, 152, 80, 720, 720, ed + 11);

@@ -90,6 +90,37 @@ body.loud .play-hint,body.played .play-hint{display:none}
 .avail{display:inline-flex;align-items:center;gap:8px;font:600 15px var(--sans)}
 .avail::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--ink)}
 .avail.held{font-weight:400;max-width:30ch;line-height:1.35}
+/* ---------- likes: heart sticker button + a "big up" pop over the hoodie ---------- */
+.like{display:inline-flex;align-items:center;gap:8px;height:42px;margin-top:10px;padding:0 16px 0 10px;border:2.5px solid var(--ink);border-radius:999px;background:var(--paper);font:700 15px var(--sans);transform:rotate(-2deg);transition:transform .12s}
+.like:hover{transform:rotate(-2deg) scale(1.05)}
+.like:active{transform:rotate(-2deg) scale(.94)}
+.like svg{width:28px;height:28px;overflow:visible}
+.like svg path{fill:transparent;stroke:var(--ink);stroke-width:7;stroke-linejoin:round;transition:fill .15s}
+.like[aria-pressed="true"] svg path{fill:var(--red);stroke:var(--ink)}
+.like.thump svg{animation:thump .42s cubic-bezier(.3,1.8,.5,1)}
+.like small{font:300 12px var(--sans);color:var(--grey)}
+@keyframes thump{0%{transform:scale(1)}35%{transform:scale(1.55) rotate(-12deg)}100%{transform:scale(1)}}
+.likefx{position:fixed;z-index:25;width:0;height:0;pointer-events:none}
+.likefx .lburst{position:absolute;left:-150px;top:-150px;width:300px;height:300px;overflow:visible;animation:lburst .95s cubic-bezier(.2,1.4,.4,1) forwards}
+.likefx .lburst polygon{fill:var(--yellow);stroke:#000;stroke-width:4;stroke-linejoin:round}
+body.loud .likefx .lburst polygon{fill:var(--l1)}
+.likefx .lheart{position:absolute;left:-85px;top:-85px;width:170px;height:170px;overflow:visible;animation:lheart .95s cubic-bezier(.2,1.7,.4,1) forwards}
+.likefx .lheart path{fill:var(--red);stroke:#000;stroke-width:5;stroke-linejoin:round}
+.likefx .lheart .shine{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round}
+.likefx .lword{position:absolute;left:0;top:58px;transform:translateX(-50%) rotate(-8deg);font:900 44px/1 var(--sans);letter-spacing:-.04em;color:#fff;background:#000;padding:4px 12px 6px;white-space:nowrap;animation:lword .95s cubic-bezier(.2,1.6,.4,1) forwards}
+body.loud .likefx .lword{background:var(--l2);color:var(--paper)}
+.likefx i{position:absolute;left:-12px;top:-12px;width:24px;height:24px;animation:lfly .9s cubic-bezier(.15,.7,.3,1) forwards}
+.likefx i svg{width:100%;height:100%;overflow:visible}
+.likefx i path{fill:var(--red);stroke:#000;stroke-width:8}
+@keyframes lburst{0%{transform:scale(0) rotate(-40deg)}45%{transform:scale(1.08) rotate(6deg);opacity:1}70%{transform:scale(.96) rotate(10deg);opacity:1}100%{transform:scale(1.25) rotate(18deg);opacity:0}}
+@keyframes lheart{0%{transform:scale(0) rotate(14deg)}30%{transform:scale(1.25) rotate(-8deg)}45%{transform:scale(.92) rotate(-4deg)}60%{transform:scale(1.06) rotate(-6deg);opacity:1}100%{transform:translateY(-40px) scale(1) rotate(-6deg);opacity:0}}
+@keyframes lword{0%,12%{transform:translateX(-50%) rotate(-8deg) scale(0)}35%{transform:translateX(-50%) rotate(-8deg) scale(1.2)}55%,80%{transform:translateX(-50%) rotate(-5deg) scale(1);opacity:1}100%{transform:translateX(-50%) rotate(-5deg) scale(1);opacity:0}}
+@keyframes lfly{0%{transform:translate(0,0) scale(.2) rotate(0)}100%{transform:translate(var(--dx),var(--dy)) scale(var(--s)) rotate(var(--r));opacity:0}}
+@media (max-width:860px){ .like{height:36px;margin-top:8px;font-size:13px}.like small{display:none} .likefx .lword{font-size:34px} }
+@media (prefers-reduced-motion:reduce){ .likefx *{animation-duration:.01s!important} .like.thump svg{animation:none} }
+.gc .lk{position:absolute;top:2px;left:3px;width:10px;height:10px;pointer-events:none}
+.gc .lk path{fill:var(--red);stroke:none}
+
 .avail.held::before{flex:none;background:transparent;border:2px solid var(--ink)}
 .stamp{display:inline-block;padding:5px 12px 3px;border:4px solid var(--red);color:var(--red);font:800 28px/1 var(--sans);letter-spacing:.02em;transform:rotate(-6deg);filter:url(#rough)}
 .stamp small{display:block;font:600 11px var(--sans);margin-top:2px}
@@ -384,6 +415,10 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       <div class="cat">catalogue <span id="catNo">SP076-042</span></div>
       <div class="big"><span class="no">nº</span><span id="bigNum">042</span><span class="hand hand-ink" id="handNum">42/100</span></div>
       <div class="status" id="status"></div>
+      <button class="like" id="likeBtn" aria-pressed="false" title="Like this one (L, or double-tap the hoodie)">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 88 C 20 68, 5 47, 11 28 C 17 10, 42 7, 50 30 C 57 7, 83 8, 89 27 C 95 47, 79 67, 50 88 Z"/></svg>
+        <span id="likeLbl">big up this one</span><small id="likeCount"></small>
+      </button>
       <dl class="specs">
         <dt>cloth</dt><dd>320gsm fleece, 80% cotton, 20% polyester</dd>
         <dt>cut</dt><dd>relaxed fit, dropped shoulder, no drawcord</dd>
@@ -502,6 +537,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       </div>
     </div>
   </aside>
+
   <!-- write to us -->
   <aside class="drawer" id="noteDrawer" role="dialog" aria-modal="true" aria-labelledby="nTitle">
     <div class="dhead"><h2 id="nTitle">write to us</h2><button class="close" id="closeNote">close</button></div>
@@ -1512,13 +1548,63 @@ function strikeSVG(n) {
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M${6 + j()} ${32 + j()} Q${20 + j()} ${22 + j()} ${34 + j()} ${7 + j()}"/></svg>`;
 }
 const circleSVG = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="20.5" rx="16" ry="13" transform="rotate(-8 20 20)"/><path d="M8 13 Q12 6 23 6.5"/></svg>`;
+/* ---------- likes: kept in this browser; the heart pops with a sticker shout ---------- */
+const HEART = 'M50 88 C 20 68, 5 47, 11 28 C 17 10, 42 7, 50 30 C 57 7, 83 8, 89 27 C 95 47, 79 67, 50 88 Z';
+const SHOUTS = ['BIG UP!', 'REWIND!', 'BOOM!', 'PULL UP!', 'SELECTA!', 'BADMAN!', 'MASSIVE!', 'WHEEL IT!'];
+const likes = new Set((() => { try { return JSON.parse(localStorage.getItem('sp076-likes') || '[]'); } catch { return []; } })());
+const saveLikes = () => { try { localStorage.setItem('sp076-likes', JSON.stringify([...likes])); } catch {} };
+function renderLike() {
+  const on = likes.has(state.ed), b = $('#likeBtn');
+  b.setAttribute('aria-pressed', on);
+  $('#likeLbl').textContent = on ? 'bigged up' : 'big up this one';
+  $('#likeCount').textContent = likes.size ? `${likes.size} liked` : '';
+}
+function heartPop(x, y) {
+  const fx = document.createElement('div'); fx.className = 'likefx';
+  fx.style.left = `${x}px`; fx.style.top = `${y}px`;
+  const spikes = 14, pts = [];
+  for (let i = 0; i < spikes * 2; i++) { const a = i / (spikes * 2) * Math.PI * 2, r = i % 2 ? 62 + Math.random() * 10 : 128 + Math.random() * 22; pts.push(`${(150 + Math.cos(a) * r).toFixed(1)},${(150 + Math.sin(a) * r).toFixed(1)}`); }
+  let minis = '';
+  for (let i = 0; i < 9; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.6, d = 110 + Math.random() * 120;
+    minis += `<i style="--dx:${(Math.cos(a) * d).toFixed(0)}px;--dy:${(Math.sin(a) * d).toFixed(0)}px;--s:${(0.6 + Math.random() * 0.9).toFixed(2)};--r:${(Math.random() * 80 - 40).toFixed(0)}deg;animation-delay:${(Math.random() * 0.08).toFixed(2)}s"><svg viewBox="0 0 100 100"><path d="${HEART}"/></svg></i>`;
+  }
+  fx.innerHTML = `<svg class="lburst" viewBox="0 0 300 300" aria-hidden="true"><polygon points="${pts.join(' ')}"/></svg>${minis}`
+    + `<svg class="lheart" viewBox="0 0 100 100" aria-hidden="true"><path d="${HEART}"/><path class="shine" d="M24 30 C 26 22, 32 18, 38 19"/></svg>`
+    + `<span class="lword">${SHOUTS[Math.floor(Math.random() * SHOUTS.length)]}</span>`;
+  document.body.appendChild(fx);
+  setTimeout(() => fx.remove(), 1100);
+}
+function toggleLike(x, y, forceOn) {
+  const n = state.ed, on = forceOn || !likes.has(n);
+  if (on) likes.add(n); else likes.delete(n);
+  saveLikes(); renderLike();
+  const b = $('#likeBtn'); b.classList.remove('thump'); void b.offsetWidth; b.classList.add('thump');
+  if (on) {
+    if (x === undefined) { const r = canvasEl.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height * 0.42; }
+    heartPop(x, y);
+  }
+  if (state.sheetOpen) renderGrid();
+}
+$('#likeBtn').addEventListener('click', () => toggleLike());
+// double-tap / double-click the hoodie to like it, like on a phone feed
+{
+  let lastUp = 0, lx = 0, ly = 0, downX = 0, downY = 0;
+  canvasEl.addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY; });
+  canvasEl.addEventListener('pointerup', e => {
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 10) return;   // that was a drag, not a tap
+    const t = performance.now();
+    if (t - lastUp < 320 && Math.hypot(e.clientX - lx, e.clientY - ly) < 40) { toggleLike(e.clientX, e.clientY, true); lastUp = 0; return; }
+    lastUp = t; lx = e.clientX; ly = e.clientY;
+  });
+}
 function renderGrid() {
   grid.innerHTML = '';
   for (let n = 1; n <= TOTAL; n++) {
     const s = isSold(n), b = document.createElement('button');
     b.className = `gc ${s ? 'sold' : 'av'}`; b.dataset.n = n;
-    b.setAttribute('aria-label', `Number ${n}${CITY[n] ? `, ${CITY[n].name} edition` : ''}${s ? ', sold' : ', available'}`);
-    b.innerHTML = `${pad(n)}${CITY[n] ? `<i class="cc">${CITY[n].code}</i>` : ''}${s ? strikeSVG(n) : ''}${n === state.ed ? circleSVG : ''}`;
+    b.setAttribute('aria-label', `Number ${n}${CITY[n] ? `, ${CITY[n].name} edition` : ''}${s ? ', sold' : ', available'}${likes.has(n) ? ', liked' : ''}`);
+    b.innerHTML = `${pad(n)}${likes.has(n) ? `<svg class="lk" viewBox="0 0 100 100" aria-hidden="true"><path d="${HEART}"/></svg>` : ''}${CITY[n] ? `<i class="cc">${CITY[n].code}</i>` : ''}${s ? strikeSVG(n) : ''}${n === state.ed ? circleSVG : ''}`;
     grid.appendChild(b);
   }
 }
@@ -1552,6 +1638,7 @@ function renderUI(stampAnim) {
   ['#stockNum', '#leftNum2', '#leftNum3'].forEach(id => $(id).textContent = remaining());
   [...ruler.querySelectorAll('.tk')].forEach((t, i) => t.classList.toggle('sold', isSold(i + 1)));
   placeMarker();
+  renderLike();
   if (state.sheetOpen) renderGrid();
 }
 function setEdition(n) {
@@ -1707,6 +1794,7 @@ window.addEventListener('keydown', e => {
   if (['1', '2', '3'].includes(e.key)) { setView(['front', 'back', 'logo'][+e.key - 1]); return; }
   if (e.key === 'ArrowLeft') { e.preventDefault(); setEdition(state.ed - 1); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); setEdition(state.ed + 1); }
+  else if (e.key.toLowerCase() === 'l') toggleLike();
   else if (e.key.toLowerCase() === 'm') { document.body.classList.add('played'); toggleAudio(); }
 });
 

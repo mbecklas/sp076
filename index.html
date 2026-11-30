@@ -1549,7 +1549,9 @@ function strikeSVG(n) {
 const circleSVG = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="20.5" rx="16" ry="13" transform="rotate(-8 20 20)"/><path d="M8 13 Q12 6 23 6.5"/></svg>`;
 /* ---------- likes: kept in this browser; the heart pops with a sticker shout ---------- */
 const HEART = 'M50 88 C 20 68, 5 47, 11 28 C 17 10, 42 7, 50 30 C 57 7, 83 8, 89 27 C 95 47, 79 67, 50 88 Z';
-const SHOUTS = ['BIG UP!', 'REWIND!', 'BOOM!', 'PULL UP!', 'SELECTA!', 'BADMAN!', 'MASSIVE!', 'WHEEL IT!'];
+// "nice / cool" in 14 languages (Dutch, German, English, Portuguese, French, Spanish, Greek, Turkish,
+// Italian, Polish, Mandarin, Japanese, Russian, Ukrainian); one is picked at random per like
+const SHOUTS = ['LEKKER!', 'LEUK!', 'GAAF!', 'TOP!', 'COOL!', 'SCHÖN!', 'GEIL!', 'PRIMA!', 'NICE!', 'AWESOME!', 'SWEET!', 'LEGAL!', 'FIXE!', 'MANEIRO!', 'PORREIRO!', 'SYMPA!', 'CHOUETTE!', 'GÉNIAL!', 'GENIAL!', 'BUENO!', 'GUAY!', 'CHÉVERE!', 'ΩΡΑΙΑ!', 'ΚΑΛΟ!', 'ΤΕΛΕΙΑ!', 'ΚΟΥΛ!', 'GÜZEL!', 'HOŞ!', 'SÜPER!', 'HARİKA!', 'BELLO!', 'CARINO!', 'FICO!', 'OTTIMO!', 'FAJNIE!', 'SPOKO!', 'SUPER!', 'EKSTRA!', '不错!', '好!', '酷!', '棒!', 'いいね!', '素敵!', 'かっこいい!', '最高!', 'КЛАССНО!', 'ХОРОШО!', 'КРУТО!', 'КАЙФ!', 'КЛАСНО!', 'ДОБРЕ!', 'ФАЙНО!'];
 const likes = new Set((() => { try { return JSON.parse(localStorage.getItem('sp076-likes') || '[]'); } catch { return []; } })());
 const saveLikes = () => { try { localStorage.setItem('sp076-likes', JSON.stringify([...likes])); } catch {} };
 function renderLike() {

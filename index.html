@@ -60,6 +60,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .left b{font:800 19px var(--sans)}
 .dub{display:flex;align-items:center;gap:12px;height:52px;padding:0 14px 0 8px;border:2.5px solid var(--ink);background:var(--paper)}
 .dub:hover{background:var(--ink);color:var(--paper)}
+.dub-wrap{position:relative}
+.play-hint{position:absolute;top:calc(100% + 2px);right:58%;width:200px;height:96px;pointer-events:none;color:var(--red);overflow:visible;animation:nudge 1.6s ease-in-out infinite}
+.play-hint path{fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.play-hint text{fill:currentColor;font:400 34px var(--hand)}
+body.loud .play-hint,body.played .play-hint{display:none}
+@keyframes nudge{0%,100%{transform:translate(0,0)}50%{transform:translate(5px,-5px)}}
 .disc{width:32px;height:32px;border-radius:50%;flex:none;background:
   radial-gradient(circle, var(--paper) 0 2px, var(--red) 2.5px 8px, #000 8.5px 100%);
   box-shadow:inset 0 0 0 5px #000, inset 0 0 0 6px #333, inset 0 0 0 9px #000, inset 0 0 0 10px #333}
@@ -115,7 +121,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .size[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 .sizes.need{animation:need .45s}
 @keyframes need{25%,75%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
-.need-note{font-size:28px;line-height:1;color:var(--red);height:0;overflow:visible;transform:translateY(-8px)}
+.need-note{font-size:28px;line-height:1;color:var(--red);margin:0 0 8px}
+.need-note:empty{display:none}
 .cta{width:100%;height:60px;background:var(--red);color:#fff;font:700 20px/1 var(--sans);letter-spacing:-.02em;transition:transform .1s}
 .cta:hover{background:#B81D16}
 .cta:active{transform:translateY(2px)}
@@ -140,7 +147,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .marker.flip span{left:auto;right:7px}
 .sheet-btn{flex:none;padding:0 18px;border:2.5px solid var(--ink);border-radius:999px;font:700 14px/1.1 var(--sans);background:var(--paper)}
 .sheet-btn:hover{background:var(--ink);color:var(--paper)}
-.credit{position:absolute;right:var(--pad);bottom:3px;font:300 10px var(--sans);color:var(--grey)}
+.credits-btn{position:absolute;right:var(--pad);bottom:3px;font:300 10px var(--sans);color:var(--grey);text-decoration:underline;padding:2px 0}
+.credit{position:absolute;right:var(--pad);bottom:22px;max-width:min(420px,calc(100vw - 2 * var(--pad)));padding:10px 12px;background:var(--paper);border:2px solid var(--ink);font:300 11px/1.45 var(--sans);color:var(--ink);z-index:5}
+.credit[hidden]{display:none}
 .credit a{color:inherit}
 .gc .cc{position:absolute;top:2px;right:3px;font:700 8px/1 var(--sans);color:#2C4FD1;pointer-events:none}
 
@@ -258,12 +267,14 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
   .views{flex-direction:row;margin-bottom:10px}.vbtn kbd{display:none}
   .drag-note{display:none}
   .buy{display:grid;grid-template-columns:auto 1fr;gap:0 8px;align-items:end}
-  .price,.small,.need-note{display:none}
+  .price,.small{display:none}
+  .need-note{grid-column:1/-1;order:-1;font-size:24px;margin:0 0 6px}
   .sizes{margin:0;width:190px}.size{height:52px}
   .cta{height:52px;font-size:16px}
   .foot{height:72px;bottom:calc(var(--pad) + 30px)}
   .side{bottom:142px}
-  .credit{left:var(--pad);bottom:4px;line-height:1.25}
+  .credits-btn{bottom:4px}
+  .credit{left:var(--pad);right:auto;bottom:22px}
   .shout{font-size:min(16vh,24vw);left:50%;top:30%}
   .swoosh{width:90vw;height:45vh}
 }
@@ -274,6 +285,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
   .dub{width:48px;height:48px;padding:0;justify-content:center}
   .dub-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   #scope{display:none}
+  .play-hint{right:-4px;width:104px;height:50px}.play-hint text{display:none}
   .top-right{gap:12px}
   .sheet-btn{padding:0 12px}.step{width:36px}
   .sizes{width:160px}
@@ -281,7 +293,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
   .tk.dec:not(.keep)::after{display:none}
 }
 @media (prefers-reduced-motion:reduce){
-  .dub.on .disc,.burst{animation:none}
+  .dub.on .disc,.burst,.play-hint{animation:none}
   .shout span{transform:rotate(var(--r,0deg))}
   body.loud .word{transform:none}
   .wipe{display:none}
@@ -336,17 +348,24 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
     <header class="top">
       <div class="mark"><span class="logo-mark" aria-hidden="true"></span><h1 class="word"><i aria-hidden="true"></i><span class="sr">SP076</span></h1></div>
       <div class="top-mid">
-        <div>archive 01<br><span>heavyweight hoodie</span></div>
+        <div>archive 01<br><span>relaxed hoodie</span></div>
         <div class="opt">100 pieces<br><span>100 different prints</span></div>
         <div class="opt">released<br><span>20.11.26</span></div>
       </div>
       <div class="top-right">
         <div class="left"><b id="stockNum">14</b><span class="lw"> of 100</span> left</div>
+        <div class="dub-wrap">
         <button class="dub" id="audioBtn" aria-pressed="false" title="Play the dubplate (M)">
           <span class="disc"></span>
-          <span class="dub-txt"><span id="audioLbl">play the dubplate</span><small>LK feat. Stamina MC</small></span>
+          <span class="dub-txt"><span id="audioLbl">play the dubplate</span><small>SP076 dubplate, 174 bpm, our own</small></span>
           <canvas id="scope" width="192" height="52" aria-hidden="true"></canvas>
         </button>
+        <svg class="play-hint" viewBox="0 0 200 96" aria-hidden="true">
+          <text x="4" y="86" transform="rotate(-6 4 86)">press play</text>
+          <path d="M112 62 C 140 52, 160 34, 176 8"/><path d="M162 12 L177 6 L180 22"/>
+          <path d="M70 52 C 84 34, 104 20, 128 12"/><path d="M114 8 L129 11 L121 24"/>
+        </svg>
+        </div>
       </div>
     </header>
 
@@ -355,9 +374,10 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       <div class="big"><span class="no">nº</span><span id="bigNum">042</span><span class="hand hand-ink" id="handNum">42/100</span></div>
       <div class="status" id="status"></div>
       <dl class="specs">
-        <dt>cloth</dt><dd>500gsm French terry, brushed back</dd>
-        <dt>cut</dt><dd>boxy, dropped shoulder</dd>
+        <dt>cloth</dt><dd>320gsm fleece, 80% cotton, 20% polyester</dd>
+        <dt>cut</dt><dd>relaxed fit, dropped shoulder, no drawcord</dd>
         <dt>print</dt><dd id="printDesc">contour, drawn from the serial</dd>
+        <dt>made</dt><dd>printed to order, front and back</dd>
         <dt>run</dt><dd>100 pieces. no repress.</dd>
       </dl>
       <div class="blurb">
@@ -383,7 +403,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
         </div>
         <div class="need-note hand-ink" id="needNote"></div>
         <button class="cta" id="cta"><span id="ctaLbl">buy nº 042</span></button>
-        <p class="small">ships in 5 working days, tracked.</p>
+        <p class="small">printed to order, tracked shipping.</p>
       </div>
     </aside>
 
@@ -398,7 +418,8 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       <button class="step" id="next" aria-label="Next number">›</button>
       <button class="sheet-btn" id="openSheet">all 100</button>
     </footer>
-    <p class="credit">3D hoodie: <a href="https://sketchfab.com/3d-models/hoodie-2c674228f1e946b5b8f508f8f818e130" target="_blank" rel="noopener">“Hoodie” by yogaminggames</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, recoloured with prints added<span id="mapCredit"></span></p>
+    <button class="credits-btn" id="creditsBtn" aria-expanded="false" aria-controls="credit">credits</button>
+    <p class="credit" id="credit" hidden>3D hoodie: <a href="https://sketchfab.com/3d-models/hoodie-2c674228f1e946b5b8f508f8f818e130" target="_blank" rel="noopener">“Hoodie” by yogaminggames</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, recoloured with prints added<span id="mapCredit"></span></p>
   </div>
 
   <!-- stock sheet -->
@@ -452,7 +473,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       </div>
       <div id="confirm" hidden>
         <div class="receipt">
-          <div class="c"><b>SP076</b><br>archive 01, heavyweight hoodie</div>
+          <div class="c"><b>SP076</b><br>archive 01, relaxed hoodie</div>
           <hr>
           <div class="r"><span>Order</span><span id="rId">SP076-042-0000</span></div>
           <div class="r"><span>Date</span><span id="rDate">--</span></div>
@@ -952,18 +973,24 @@ const CITY = {
 // hand-drawn blob. Only shown with ?ed=0; art is drawn in bone on a transparent PNG.
 // checkout: the number the shop backend knows it by (101 is its test number, drafts only).
 const SPECIAL = { 0: { art: 'art/00-blob.png', label: '00', name: 'hand-drawn blob', checkout: 101 } };
+// New drawings replacing the generated contour, one per edition (cities keep their metro map).
+// Edition -> drawing number; art is art/new-NN.png (bone lines on transparent, about 3600 px).
+// Files and this list say "new" so it's clear which numbers are already updated.
+const NEW = { 3: 1, 5: 2, 7: 3, 12: 4, 13: 5, 14: 6 };
+const newArt = ed => NEW[ed] ? `art/new-${String(NEW[ed]).padStart(2, '0')}.png` : null;
 const specialFor = n => Object.keys(SPECIAL).map(Number).find(k => SPECIAL[k].checkout === n);
 if (!SPECIAL[state.ed] && !(state.ed >= 1 && state.ed <= TOTAL)) state.ed = 42;
 const specialImgs = {};
-function specialImage(ed) {
-  const sp = SPECIAL[ed]; if (!sp) return null;
+function artImage(ed, src) {
   let im = specialImgs[ed];
-  if (!im) { im = specialImgs[ed] = new Image(); im.onload = () => { if (state.ed === ed) redrawGarment(); }; im.src = sp.art; }
+  if (!im) { im = specialImgs[ed] = new Image(); im.onload = () => { if (state.ed === ed) redrawGarment(); }; im.src = src; }
   return im.complete && im.naturalWidth ? im : null;
 }
+function specialImage(ed) { const sp = SPECIAL[ed]; return sp ? artImage(ed, sp.art) : null; }
 const cityImgs = {};
 function cityImage(ed) {
   if (SPECIAL[ed]) return specialImage(ed);
+  if (NEW[ed]) return artImage(ed, newArt(ed));
   const c = CITY[ed]; if (!c) return null;
   let im = cityImgs[ed];
   if (!im) { im = cityImgs[ed] = new Image(); im.onload = () => { if (state.ed === ed) redrawGarment(); }; im.src = `subways/lines/${c.file}-lines.png`; }
@@ -979,7 +1006,7 @@ function drawFit(ctx, im, cx, cy, bw, bh, bold) {
 // forPrint = true is the production file: no simulated wear, solid ink.
 function drawChestArt(ctx, ed, cim, forPrint) {
   const city = CITY[ed], sp = SPECIAL[ed];
-  if (sp) { if (cim) drawFit(ctx, cim, 256, 190, 320, 300, 0); }
+  if (sp || NEW[ed]) { if (cim) drawFit(ctx, cim, 256, 190, 320, 300, 0); }
   else if (city) { if (cim) drawFit(ctx, cim, 256, 185, 360, 330, 2.2); }
   else drawContour(ctx, ed, 256, 190, 300, BONE, null, 3, 4);
   if (!forPrint) inkWear(ctx, 90, 30, 330, 330, ed + 3);
@@ -996,7 +1023,7 @@ function drawChestArt(ctx, ed, cim, forPrint) {
 }
 function drawBackArt(ctx, ed, cim, forPrint) {
   const city = CITY[ed], sp = SPECIAL[ed];
-  if (sp) { if (cim) drawFit(ctx, cim, 512, 440, 760, 720, 0); }
+  if (sp || NEW[ed]) { if (cim) drawFit(ctx, cim, 512, 440, 760, 720, 0); }
   else if (city) { if (cim) drawFit(ctx, cim, 512, 430, 800, 760, 1.8); }
   else drawContour(ctx, ed, 512, 440, 720, BONE, null, 2.4, 5);
   if (!forPrint) inkWear(ctx, 152, 80, 720, 720, ed + 11);
@@ -1021,8 +1048,8 @@ function drawBackPrint(ed) {
 async function renderPrintFile(ed, side, px, layout) {
   await Promise.all(['400 86px "Reenie Beanie"', '500 24px Rubik'].map(f => document.fonts.load(f)));
   let cim = null;
-  if (SPECIAL[ed] || CITY[ed]) {
-    cim = new Image(); cim.src = SPECIAL[ed] ? SPECIAL[ed].art : `subways/lines/${CITY[ed].file}-lines.png`;
+  if (SPECIAL[ed] || NEW[ed] || CITY[ed]) {
+    cim = new Image(); cim.src = SPECIAL[ed] ? SPECIAL[ed].art : NEW[ed] ? newArt(ed) : `subways/lines/${CITY[ed].file}-lines.png`;
     await cim.decode();
   }
   const design = side === 'back' ? 1024 : 512, c = document.createElement('canvas');
@@ -1166,29 +1193,27 @@ function resize() {
 window.addEventListener('resize', resize);
 
 /* =========================================================
-   DUBPLATE — plays the track in audio/ (or a built-in beat), the page reacts to its kicks
+   DUBPLATE — our own synthesised tune, the page reacts to its kicks
    ========================================================= */
-const TRACK = { url: 'audio/lk-carolina.mp3', bpm: 174 };
-// If the MP3 isn't there (e.g. on the public site), a 174 BPM beat is synthesised in the browser instead.
-const audio = { ctx: null, on: false, el: null, hasTrack: null };
-fetch(TRACK.url, { method: 'HEAD' }).then(r => { audio.hasTrack = r.ok; }).catch(() => { audio.hasTrack = false; });
+const TRACK = { bpm: 174 };
+// The music is our own: an original 174 BPM tune synthesised in the browser, no audio files, nothing to license.
+const audio = { ctx: null, on: false, el: null };
 function initAudio() {
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const gain = ctx.createGain(); gain.gain.value = 0;
   const an = ctx.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0.15;
   gain.connect(an); an.connect(ctx.destination);
   Object.assign(audio, { ctx, gain, an, wave: new Uint8Array(an.fftSize), freq: new Uint8Array(an.frequencyBinCount), avg: 0, lastHit: -9, stopT: null, t0: 0 });
-  if (audio.hasTrack !== false) {
-    const el = new Audio(TRACK.url); el.loop = true; el.preload = 'auto';
-    ctx.createMediaElementSource(el).connect(gain);
-    el.addEventListener('error', () => { audio.hasTrack = false; audio.el = null; if (audio.on) startSynth(); });
-    audio.el = el;
-  }
 }
-/* ---- built-in dubplate: 174 BPM breakbeat + reese bass, no files ---- */
+/* ---- the SP076 dubplate: a 16-bar loop with intro, drop, breakdown and build ----
+   one phrase = 2 bars = 32 sixteenths. Phrases 0-1 intro (pads, hats, ghost snares),
+   2-5 drop (break, reese bass, stabs), 6 breakdown (pads, sub), 7 build (snare roll) */
 const SIX = 60 / TRACK.bpm / 4;
 const KICK = new Set([0, 10, 16, 25]), SNARE = new Set([4, 12, 20, 28]), GHOST = new Set([7, 15, 23, 30]), OPEN = new Set([14, 30]);
-const BASS = [{ s: 0, n: 41.2, l: 9 }, { s: 10, n: 41.2, l: 5 }, { s: 16, n: 49.0, l: 6 }, { s: 23, n: 43.65, l: 3 }, { s: 26, n: 36.71, l: 6 }];
+// chord per phrase in A minor (Am, F, Dm, Em): [bass root Hz, pad notes Hz]
+const CHORDS = [[55, [220, 261.63, 329.63]], [43.65, [174.61, 220, 261.63]], [36.71, [146.83, 174.61, 220]], [41.2, [164.81, 196, 246.94]]];
+const BASS = [{ s: 0, k: 0, l: 9 }, { s: 10, k: 0, l: 5 }, { s: 16, k: 7, l: 6 }, { s: 23, k: 3, l: 3 }, { s: 26, k: -2, l: 6 }];  // k = semitones from the root
+const STABS = [6, 22];
 const syn = { built: false, timer: null, step: 0, next: 0 };
 function buildSynth() {
   const ctx = audio.ctx, master = ctx.createGain(); master.gain.value = 0.8;
@@ -1196,6 +1221,11 @@ function buildSynth() {
   master.connect(comp); comp.connect(audio.gain);
   const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), nd = nb.getChannelData(0);
   for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  // room: a generated reverb tail for pads, stabs and snares
+  const len = Math.floor(ctx.sampleRate * 2.4), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  const verb = ctx.createConvolver(); verb.buffer = ir; const vg = ctx.createGain(); vg.gain.value = 0.32; verb.connect(vg); vg.connect(master);
+  // reese bass
   const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), sub = ctx.createOscillator();
   o1.type = o2.type = 'sawtooth'; o1.detune.value = -16; o2.detune.value = 17; sub.type = 'sine';
   const og = ctx.createGain(); og.gain.value = 0.32;
@@ -1205,8 +1235,15 @@ function buildSynth() {
   const sg = ctx.createGain(); sg.gain.value = 0.55;
   const rg = ctx.createGain(); rg.gain.value = 0;
   o1.connect(og); o2.connect(og); og.connect(sh); sh.connect(rf); rf.connect(rg); sub.connect(sg); sg.connect(rg); rg.connect(master);
-  [o1, o2].forEach(o => { o.frequency.value = 82.4; o.start(); }); sub.frequency.value = 41.2; sub.start();
-  Object.assign(syn, { built: true, master, nb, o1, o2, sub, rf, rg });
+  [o1, o2].forEach(o => { o.frequency.value = 110; o.start(); }); sub.frequency.value = 55; sub.start();
+  // pad: three detuned saw pairs through a slowly moving lowpass
+  const pf = ctx.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 900; pf.Q.value = 0.7;
+  const pg = ctx.createGain(); pg.gain.value = 0;
+  const pads = [];
+  for (let v = 0; v < 3; v++) for (const dt of [-9, 8]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = dt; o.connect(pf); o.start(); pads.push(o); }
+  pf.connect(pg); pg.connect(master); pg.connect(verb);
+  const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 380; lfo.connect(lg); lg.connect(pf.frequency); lfo.start();
+  Object.assign(syn, { built: true, master, verb, nb, o1, o2, sub, rf, rg, pads, pg });
 }
 function noiseSrc(t) { const n = audio.ctx.createBufferSource(); n.buffer = syn.nb; n.start(t, Math.random() * 0.6); return n; }
 function sKick(t) {
@@ -1218,7 +1255,7 @@ function sKick(t) {
 function sSnare(t, v) {
   const ctx = audio.ctx, n = noiseSrc(t), hp = ctx.createBiquadFilter(), g = ctx.createGain();
   hp.type = 'highpass'; hp.frequency.value = 1300; g.gain.setValueAtTime(0.55 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-  n.connect(hp); hp.connect(g); g.connect(syn.master); n.stop(t + 0.22);
+  n.connect(hp); hp.connect(g); g.connect(syn.master); if (v > 0.5) g.connect(syn.verb); n.stop(t + 0.22);
   const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'triangle';
   o.frequency.setValueAtTime(205, t); o.frequency.exponentialRampToValueAtTime(165, t + 0.08);
   og.gain.setValueAtTime(0.45 * v, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
@@ -1229,28 +1266,56 @@ function sHat(t, v, open) {
   hp.type = 'highpass'; hp.frequency.value = 7800; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
   n.connect(hp); hp.connect(g); g.connect(syn.master); n.stop(t + d + 0.02);
 }
-function sBass(note, t) {
-  const { o1, o2, sub, rf, rg } = syn, end = t + note.l * SIX * 0.92;
-  [o1, o2].forEach(o => o.frequency.setTargetAtTime(note.n * 2, t, 0.01)); sub.frequency.setTargetAtTime(note.n, t, 0.01);
+function sBass(note, root, t) {
+  const { o1, o2, sub, rf, rg } = syn, end = t + note.l * SIX * 0.92, f = root * Math.pow(2, note.k / 12);
+  [o1, o2].forEach(o => o.frequency.setTargetAtTime(f * 2, t, 0.01)); sub.frequency.setTargetAtTime(f, t, 0.01);
   rg.gain.cancelScheduledValues(t); rg.gain.setTargetAtTime(0.5, t, 0.008); rg.gain.setTargetAtTime(0, end, 0.03);
   rf.frequency.cancelScheduledValues(t); rf.frequency.setValueAtTime(190, t);
   rf.frequency.linearRampToValueAtTime(1350, t + (end - t) * 0.45); rf.frequency.linearRampToValueAtTime(260, end);
 }
-function playStep(st, t) {
-  if (KICK.has(st)) sKick(t);
-  if (SNARE.has(st)) sSnare(t, 1); else if (GHOST.has(st)) sSnare(t, 0.26);
-  if (st % 2 === 0) sHat(t, st % 4 === 2 ? 0.3 : 0.16, OPEN.has(st)); else if (st % 4 === 3) sHat(t, 0.08, false);
-  const b = BASS.find(x => x.s === st); if (b) sBass(b, t);
+function sStab(notes, t) {   // short plucked chord an octave up, into the room
+  const ctx = audio.ctx, lp = ctx.createBiquadFilter(), g = ctx.createGain();
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(3200, t); lp.frequency.exponentialRampToValueAtTime(500, t + 0.25);
+  g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+  lp.connect(g); g.connect(syn.master); g.connect(syn.verb);
+  notes.forEach(n => { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = n * 2; o.connect(lp); o.start(t); o.stop(t + 0.32); });
 }
-function schedule() { while (syn.next < audio.ctx.currentTime + 0.12) { playStep(syn.step, syn.next); syn.next += SIX; syn.step = (syn.step + 1) % 32; } }
+function setChord(ci, t) {
+  const notes = CHORDS[ci][1];
+  syn.pads.forEach((o, i) => o.frequency.setTargetAtTime(notes[Math.floor(i / 2)], t, 0.04));
+}
+function playStep(n, t) {
+  const st = n % 32, phrase = Math.floor(n / 32) % 8, ci = phrase % 4, [root, notes] = CHORDS[ci];
+  const intro = phrase < 2, drop = phrase >= 2 && phrase < 6, breakdown = phrase === 6, build = phrase === 7;
+  if (st === 0) { setChord(ci, t); syn.pg.gain.setTargetAtTime(drop ? 0.05 : 0.11, t, 0.4); }
+  if (drop || (build && st < 16)) {
+    if (KICK.has(st)) sKick(t);
+    if (SNARE.has(st)) sSnare(t, 1); else if (GHOST.has(st)) sSnare(t, 0.26);
+    const b = BASS.find(x => x.s === st); if (b) sBass(b, root, t);
+    if (STABS.includes(st) && phrase % 2) sStab(notes, t);
+  } else if (intro) {
+    if (SNARE.has(st) && phrase === 1) sSnare(t, 0.35); else if (GHOST.has(st)) sSnare(t, 0.15);
+  } else if (breakdown) {
+    if (st === 0) {
+      const { sub, o1, o2, rf, rg } = syn;
+      sub.frequency.setTargetAtTime(root, t, 0.01); o1.frequency.setTargetAtTime(root * 2, t, 0.01); o2.frequency.setTargetAtTime(root * 2, t, 0.01);
+      rf.frequency.cancelScheduledValues(t); rf.frequency.setTargetAtTime(150, t, 0.05);
+      rg.gain.cancelScheduledValues(t); rg.gain.setTargetAtTime(0.35, t, 0.2); rg.gain.setTargetAtTime(0, t + 30 * SIX, 0.1);
+    }
+    if (st === 16 || st === 24) sStab(notes, t);
+  }
+  if (build && st >= 16) sSnare(t, 0.2 + (st - 16) / 16 * 0.8);   // snare roll into the drop
+  if (!breakdown) { if (st % 2 === 0) sHat(t, (st % 4 === 2 ? 0.3 : 0.16) * (intro ? 0.7 : 1), OPEN.has(st)); else if (st % 4 === 3) sHat(t, 0.08, false); }
+}
+function schedule() { while (syn.next < audio.ctx.currentTime + 0.12) { playStep(syn.step, syn.next); syn.next += SIX; syn.step = (syn.step + 1) % 256; } }
 function startSynth() {
   if (!syn.built) buildSynth();
-  clearInterval(syn.timer); syn.step = 0; syn.next = audio.ctx.currentTime + 0.06; audio.t0 = syn.next;
+  clearInterval(syn.timer); syn.next = audio.ctx.currentTime + 0.06; audio.t0 = syn.next - syn.step * SIX;   // carries on where it stopped
   syn.timer = setInterval(schedule, 25); schedule();
 }
 function stopSynth() {
   clearInterval(syn.timer); syn.timer = null;
-  if (syn.rg) { const n = audio.ctx.currentTime; syn.rg.gain.cancelScheduledValues(n); syn.rg.gain.setTargetAtTime(0, n, 0.02); }
+  if (syn.rg) { const n = audio.ctx.currentTime; syn.rg.gain.cancelScheduledValues(n); syn.rg.gain.setTargetAtTime(0, n, 0.02); syn.pg.gain.cancelScheduledValues(n); syn.pg.gain.setTargetAtTime(0, n, 0.05); }
 }
 // seconds into the music, for switching colour schemes every two bars
 const songTime = () => audio.el ? audio.el.currentTime : audio.ctx.currentTime - audio.t0;
@@ -1267,18 +1332,20 @@ function toggleAudio() {
   gain.gain.cancelScheduledValues(now);
   if (!audio.on) {
     ctx.resume(); clearTimeout(audio.stopT);
-    if (audio.el) audio.el.play().catch(err => { console.warn('Track failed, using the built-in beat:', err); audio.el = null; if (audio.on) startSynth(); });
-    else startSynth();
+    startSynth();
     gain.gain.setTargetAtTime(0.9, now, 0.06);
     setAudioUI(true);
   } else {
     gain.gain.setTargetAtTime(0, now, 0.08);
-    const el = audio.el;
-    audio.stopT = setTimeout(() => { if (el) el.pause(); stopSynth(); }, 450);   // pause, so the track carries on from here next time
+    audio.stopT = setTimeout(stopSynth, 450);
     setAudioUI(false);
   }
 }
-$('#audioBtn').addEventListener('click', toggleAudio);
+$('#audioBtn').addEventListener('click', () => { document.body.classList.add('played'); toggleAudio(); });
+$('#creditsBtn').addEventListener('click', e => {
+  const c = $('#credit'), open = c.hidden; c.hidden = !open; e.currentTarget.setAttribute('aria-expanded', open);
+});
+document.addEventListener('click', e => { if (!e.target.closest('#credit, #creditsBtn')) { $('#credit').hidden = true; $('#creditsBtn').setAttribute('aria-expanded', 'false'); } });
 
 // little oscilloscope inside the play button
 const scope = $('#scope'), sctx = scope.getContext('2d');
@@ -1359,8 +1426,8 @@ function pulse(dt) {
 const prev = $('#printPrev'), pctx = prev.getContext('2d');
 function drawPreview() {
   pctx.fillStyle = '#ECEBE7'; pctx.fillRect(0, 0, prev.width, prev.height);
-  const cim = (CITY[state.ed] || SPECIAL[state.ed]) && cityImage(state.ed);
-  if (SPECIAL[state.ed]) { if (cim) { pctx.fillStyle = INK; pctx.fillRect(0, 0, prev.width, prev.height); drawFit(pctx, cim, 84, 84, 152, 152, 0); } }
+  const cim = (CITY[state.ed] || SPECIAL[state.ed] || NEW[state.ed]) && cityImage(state.ed);
+  if (SPECIAL[state.ed] || NEW[state.ed]) { if (cim) { pctx.fillStyle = INK; pctx.fillRect(0, 0, prev.width, prev.height); drawFit(pctx, cim, 84, 84, 152, 152, 0); } }
   else if (CITY[state.ed]) { if (cim) drawFit(pctx, cim, 84, 84, 152, 152, 0.6); }
   else drawContour(pctx, state.ed, 84, 84, 156, INK, '#ECEBE7', 1.4, 4);
 }
@@ -1420,7 +1487,7 @@ function renderUI(stampAnim) {
   $('#bigNum').textContent = p; $('#handNum').textContent = sp ? `${p}/${p}` : city ? `${city.code} ${ed}/100` : `${ed}/100`;
   $('#catNo').textContent = city ? `SP076-${p}, ${city.name} edition` : `SP076-${p}`;
   $('#prevCap').textContent = city ? `${city.name} metro` : `print ${p}`;
-  $('#printDesc').textContent = sp ? sp.name : city ? `${city.name} metro lines` : 'contour, drawn from the serial';
+  $('#printDesc').textContent = sp ? sp.name : city ? `${city.name} metro lines` : NEW[ed] ? 'hand-drawn contour, one of one' : 'contour, drawn from the serial';
   $('#mapCredit').innerHTML = city
     ? `. ${city.name} map: <a href="${city.src}" target="_blank" rel="noopener">${city.author}</a>, <a href="${city.licUrl}" target="_blank" rel="noopener">${city.lic}</a>, lines extracted`
     : '';
@@ -1564,7 +1631,7 @@ window.addEventListener('keydown', e => {
   if (['1', '2', '3'].includes(e.key)) { setView(['front', 'back', 'logo'][+e.key - 1]); return; }
   if (e.key === 'ArrowLeft') { e.preventDefault(); setEdition(state.ed - 1); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); setEdition(state.ed + 1); }
-  else if (e.key.toLowerCase() === 'm') toggleAudio();
+  else if (e.key.toLowerCase() === 'm') { document.body.classList.add('played'); toggleAudio(); }
 });
 
 /* =========================================================
@@ -1617,7 +1684,7 @@ function tick(forceDt) {
   renderer.render(scene, camera);
 }
 function frame() { tick(); requestAnimationFrame(frame); }
-window.SP076 = { renderPrintFile, CITY, MODEL, audio, tick, setView, setEdition, scene, camera, renderer, hoodie, drawContour }; // dev hook for testing
+window.SP076 = { renderPrintFile, CITY, NEW, newArt, MODEL, audio, tick, setView, setEdition, scene, camera, renderer, hoodie, drawContour }; // dev hook for testing
 
 resize(); renderUI(false); redrawGarment(); loadHoodieModel();
 Promise.all(['400 54px "Reenie Beanie"', '500 24px Rubik', '300 19px Rubik', '800 52px Rubik', '600 26px Rubik'].map(f => document.fonts.load(f)))

@@ -31,3 +31,6 @@ design/
 
 # built site for Cloudflare Pages (tools/build-site.mjs)
 dist/
+
+# licensed music we must not publish (the site plays its own synthesised tune)
+audio/

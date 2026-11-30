@@ -19,7 +19,8 @@ rmSync(DIST, { recursive: true, force: true });
 mkdirSync(DIST);
 
 // Public files only.
-for (const p of ['brand', 'models', 'audio']) cpSync(join(ROOT, p), join(DIST, p), { recursive: true });
+// No audio/: the music is synthesised in the page.
+for (const p of ['brand', 'models']) cpSync(join(ROOT, p), join(DIST, p), { recursive: true });
 mkdirSync(join(DIST, 'subways/lines'), { recursive: true });
 cpSync(join(ROOT, 'subways/CREDITS.txt'), join(DIST, 'subways/CREDITS.txt'));
 cpSync(join(ROOT, 'favicon.ico'), join(DIST, 'favicon.ico'));

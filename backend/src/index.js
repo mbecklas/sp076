@@ -213,13 +213,55 @@ async function recordPaidOrder(session, env) {
 
   const order = await env.DB.prepare(`SELECT * FROM orders WHERE id = ?`).bind(session.id).first();
   if (order.gelato_order_id) return;            // already sent on an earlier delivery of this webhook
+  let g;
   try {
-    const g = await createGelatoOrder(order, env);
+    g = await createGelatoOrder(order, env);
     await env.DB.prepare(`UPDATE orders SET gelato_order_id = ?, gelato_status = ?, gelato_error = NULL WHERE id = ?`)
       .bind(g.id, g.fulfillmentStatus || g.status || 'created', session.id).run();
   } catch (err) {
     await env.DB.prepare(`UPDATE orders SET gelato_error = ? WHERE id = ?`).bind(String(err.message).slice(0, 500), session.id).run();
+    if (!order.gelato_error) await alertOwner(env, saleAlert(order, env, { error: err.message }));   // first failure only, not every retry
     throw err;   // a 500 makes Stripe deliver the webhook again later, which retries Gelato
+  }
+  await alertOwner(env, saleAlert(order, env, { gelatoId: g.id, afterRetry: !!order.gelato_error }));
+}
+
+// The owner's email for a paid order: a sale, or a sale Gelato refused (which needs action).
+function saleAlert(order, env, { gelatoId, error, afterRetry }) {
+  const n = pad(order.edition), addr = JSON.parse(order.address_json || '{}');
+  const money = order.amount_total == null ? '' : `${(order.amount_total / 100).toFixed(2)} ${String(order.currency || '').toUpperCase()}`;
+  const draft = (env.GELATO_ORDER_TYPE || 'draft') === 'draft';
+  const lines = [
+    `nº ${n}/100, size ${order.size}${money ? `, paid ${money}` : ''}`,
+    `Order ${order.reference}`,
+    `Customer: ${order.name || '-'} <${order.email || 'no email'}>`,
+    `Ships to: ${[addr.city, addr.country].filter(Boolean).join(', ') || '-'}`,
+    '',
+  ];
+  if (error) {
+    lines.push('Gelato REFUSED this order, so nothing will be printed yet.', `Gelato said: ${String(error).slice(0, 500)}`, '',
+      'Stripe retries automatically for up to 3 days; you get another email when it goes through.',
+      'If the problem is on Gelato\'s side (billing, address), fix it there. Otherwise, ask Claude to look at it.');
+  } else {
+    lines.push(`Sent to Gelato${afterRetry ? ' (after an earlier failure)' : ''}: ${gelatoId}`,
+      draft ? 'Gelato orders are still DRAFTS: nothing is printed or charged until go-live.' : 'Gelato will print and ship it.');
+  }
+  return {
+    subject: error ? `ACTION NEEDED: SP076 nº ${n} paid, but Gelato refused it` : `SP076 sold: nº ${n} (${order.size})`,
+    text: lines.join('\n'), replyTo: order.email || null, id: `sale-${order.reference}${error ? '-err' : ''}`,
+  };
+}
+
+// Emails the owner. Never throws: a failed alert must not undo or block an order.
+async function alertOwner(env, mail) {
+  try {
+    if (!env.NOTIFY || !env.NOTIFY_TO || !env.NOTIFY_FROM) return false;
+    const { EmailMessage } = await import('cloudflare:email');
+    await env.NOTIFY.send(new EmailMessage(env.NOTIFY_FROM, env.NOTIFY_TO, buildOwnerEmail(env.NOTIFY_FROM, env.NOTIFY_TO, mail)));
+    return true;
+  } catch (err) {
+    console.error('owner alert failed', err.stack || err);
+    return false;
   }
 }
 
@@ -349,37 +391,44 @@ async function receiveMessage(request, env, ctx) {
 // NOTIFY_TO (secret) is the owner's verified address; NOTIFY_FROM is an address on the shop's domain.
 // Without them the note is only stored in D1.
 async function notifyOwner(env, note) {
-  if (!env.NOTIFY || !env.NOTIFY_TO || !env.NOTIFY_FROM) return false;
-  const { EmailMessage } = await import('cloudflare:email');
-  const raw = buildNoteEmail(env.NOTIFY_FROM, env.NOTIFY_TO, note);
-  await env.NOTIFY.send(new EmailMessage(env.NOTIFY_FROM, env.NOTIFY_TO, raw));
-  return true;
+  return alertOwner(env, noteMail(note));
 }
 
-// A plain-text MIME email. Reply-To is the sender's address (already validated, no line breaks),
-// so the owner can answer with "reply".
-function buildNoteEmail(from, to, note) {
+// Subject and text of the owner's email for a note. Reply-To is the sender, so "reply" answers them.
+function noteMail(note) {
   const ed = note.edition == null ? '' : (note.edition === TEST_EDITION || note.edition === 0) ? ' about nº 00/00' : ` about nº ${pad(note.edition)}`;
-  const subject = `SP076 ${note.kind}${ed}${note.name ? ` from ${note.name}` : ''}`;
+  return {
+    subject: `SP076 ${note.kind}${ed}${note.name ? ` from ${note.name}` : ''}`,
+    text: [
+      note.text, '', '—',
+      `From: ${note.name || 'no name'}${note.email ? ` <${note.email}>` : ' (no email given, so no way to reply)'}`,
+      `Kind: ${note.kind}${ed ? `, looking at${ed.replace(' about', '')}` : ''}`,
+      `Sent: ${new Date(note.at * 1000).toISOString().replace('T', ' ').slice(0, 16)} UTC, message #${note.id}`,
+    ].join('\n'),
+    replyTo: note.email, id: `note-${note.id}`, at: note.at,
+  };
+}
+
+function buildNoteEmail(from, to, note) {
+  return buildOwnerEmail(from, to, noteMail(note));
+}
+
+// A plain-text MIME email to the owner. Reply-To is only used if it is a clean address.
+function buildOwnerEmail(from, to, { subject, text, replyTo, id, at = now() }) {
   const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
-  const body = [
-    note.text, '', '—',
-    `From: ${note.name || 'no name'}${note.email ? ` <${note.email}>` : ' (no email given, so no way to reply)'}`,
-    `Kind: ${note.kind}${ed ? `, looking at${ed.replace(' about', '')}` : ''}`,
-    `Sent: ${new Date(note.at * 1000).toISOString().replace('T', ' ').slice(0, 16)} UTC, message #${note.id}`,
-  ].join('\r\n');
+  const reply = replyTo && EMAIL_RE.test(replyTo) ? replyTo : null;
   const lines = [
     `From: SP076 site <${from}>`,
     `To: ${to}`,
-    ...(note.email ? [`Reply-To: ${note.email}`] : []),
+    ...(reply ? [`Reply-To: ${reply}`] : []),
     `Subject: =?UTF-8?B?${b64(subject)}?=`,
-    `Date: ${new Date(note.at * 1000).toUTCString()}`,
-    `Message-ID: <sp076-note-${note.id}-${note.at}@${from.split('@')[1]}>`,
+    `Date: ${new Date(at * 1000).toUTCString()}`,
+    `Message-ID: <sp076-${String(id).replace(/[^A-Za-z0-9-]/g, '')}-${at}@${from.split('@')[1]}>`,
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: base64',
     '',
-    b64(body).replace(/.{76}/g, '$&\r\n'),
+    b64(String(text).replace(/\r?\n/g, '\r\n')).replace(/.{76}/g, '$&\r\n'),
   ];
   return lines.join('\r\n');
 }
@@ -468,4 +517,4 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-export { formEncode, verifyStripeSignature, hmacHex, timingSafeEqual, parseMessage, buildNoteEmail };
+export { formEncode, verifyStripeSignature, hmacHex, timingSafeEqual, parseMessage, buildNoteEmail, buildOwnerEmail, saleAlert };

@@ -94,6 +94,15 @@ Notes come from `notes@sp076.com` (`NOTIFY_FROM`) with Reply-To set to the sende
 them. To read notes without email:
 `npx wrangler d1 execute sp076 --remote --command "SELECT * FROM messages ORDER BY id DESC LIMIT 20"`
 
+## Alerts to you
+
+The same email setup (NOTIFY_TO) also sends you:
+- **SP076 sold: nº NNN (size)** for every paid order, once Gelato has accepted it (draft or real).
+- **ACTION NEEDED: ... Gelato refused it** the first time Gelato rejects a paid order, with Gelato's
+  reason. Stripe keeps retrying for up to 3 days; a sale email follows if a retry succeeds.
+
+Worker logs are kept in the dashboard (`[observability]`): Workers & Pages -> sp076-shop -> Logs.
+
 ## Testing before going live
 
 - Use Stripe **test keys** (`sk_test_…`) and pay with card `4242 4242 4242 4242`.

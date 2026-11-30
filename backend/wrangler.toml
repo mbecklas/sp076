@@ -6,6 +6,10 @@ compatibility_date = "2025-11-01"
 workers_dev = true
 routes = [{ pattern = "api.sp076.com", custom_domain = true }]
 
+# Keep the Worker's logs and errors in the Cloudflare dashboard (Workers -> sp076-shop -> Logs). Free.
+[observability]
+enabled = true
+
 # Plain settings. Secrets (API keys) are NOT here: set them with
 #   npx wrangler secret put STRIPE_SECRET_KEY   (and the others listed in README.md)
 # and for local testing put them in backend/.dev.vars (gitignored).

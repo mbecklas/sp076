@@ -65,7 +65,7 @@ document.getElementById('shop').addEventListener('load', async () => {
       status(`Rendered ${++done} of ${eds.length}`);
     }
     if (only) {   // a partial run keeps the other editions' entries from the last manifest
-      const old = await fetch('../prints/manifest.json').then(r => r.ok ? r.json() : null).catch(() => null);
+      const old = await fetch('../prints/manifest.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
       if (old) manifest.editions = old.editions.filter(e => !eds.includes(e.edition)).concat(manifest.editions).sort((a, b) => a.edition - b.edition);
     }
     const res = await fetch(`${SAVE_URL}?name=manifest.json`, { method: 'POST', body: JSON.stringify(manifest, null, 2) });

@@ -1054,12 +1054,14 @@ const SPECIAL = { 0: { art: 'art/00-blob.png', label: '00', name: 'hand-drawn bl
 // New drawings replacing the generated contour, one per edition (cities keep their metro map).
 // Edition -> drawing number; art is art/new-NN.png (bone lines on transparent, about 3600 px).
 // Files and this list say "new" so it's clear which numbers are already updated.
-const NEW = {   // edition: drawing; each drawing is used once. Sheets are kept as art/new-sheet-*.
+const NEW = {   // edition: drawing; each drawing is used once, all 80 non-city numbers are done. Sheets are kept as art/new-sheet-*.
   3: 1, 5: 2, 7: 3, 12: 4, 13: 5, 14: 6,   // sheet 1: new-01…new-06
   15: 7, 16: 8, 17: 9, 18: 10, 19: 11, 23: 12, 24: 13, 25: 14, 26: 15, 27: 16, 28: 17, 29: 18,   // sheet 2: new-07…new-18
   31: 19, 32: 20, 33: 21, 34: 22, 35: 23, 36: 24, 37: 25, 38: 26, 39: 27, 41: 28, 42: 29, 43: 30,   // sheet 3: new-19…new-30
   45: 31, 46: 32, 47: 33, 48: 34, 49: 35, 50: 36, 51: 37, 52: 38, 53: 39, 54: 40, 55: 41, 56: 42,   // sheet 4: new-31…new-42
   57: 43, 58: 44, 59: 45, 60: 46, 61: 47, 62: 48,   // sheet 5: new-43…new-48
+  63: 49, 64: 50, 65: 51, 66: 52, 67: 53, 68: 54, 70: 55, 71: 56, 72: 57, 73: 58, 74: 59, 75: 60, 76: 61, 77: 62, 78: 63, 79: 64, 80: 65, 82: 66, 83: 67, 84: 68, 85: 69, 86: 70, 87: 71, 88: 72,   // sheet 6: new-49…new-72
+  90: 73, 92: 74, 94: 75, 95: 76, 97: 77, 98: 78, 99: 79, 100: 80,   // sheet 7: new-73…new-80 (its drawings 1, 6, 9, 11 left out: closest to ones already used)
 };
 const newArt = ed => NEW[ed] ? `art/new-${String(NEW[ed]).padStart(2, '0')}.png` : null;
 const specialFor = n => Object.keys(SPECIAL).map(Number).find(k => SPECIAL[k].checkout === n);

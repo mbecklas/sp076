@@ -19,11 +19,14 @@ SITE_URL = "https://sp076.com/"
 ALLOWED_ORIGINS = "https://sp076.com,http://localhost:5174"
 # This Worker's own public address (filled in after the first deploy); Gelato downloads the print files from here.
 WORKER_URL = "https://api.sp076.com"
-PRICE_CENTS = "18000"
-SHIPPING_CENTS = "1200"
+PRICE_CENTS = "6000"
+# Tracked shipping: one price inside the EU, another for every other country in SHIP_COUNTRIES.
+SHIPPING_EU_CENTS = "400"
+SHIPPING_WORLD_CENTS = "1000"
 CURRENCY = "eur"
-# Countries Stripe Checkout lets customers ship to (two-letter codes).
-SHIP_COUNTRIES = "GB,IE,NL,BE,LU,DE,FR,PT,ES,IT,AT,DK,SE,FI,PL,CZ"
+# Countries the shop ships to (two-letter codes): all 27 EU countries plus the UK. The buyer picks one on
+# the site, and Stripe's address form is locked to it, so the shipping price always matches the address.
+SHIP_COUNTRIES = "AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE,GB"
 # "draft" = Gelato stores the order but prints nothing. Switch to "order" when you go live.
 GELATO_ORDER_TYPE = "draft"
 # Gelato product UID per size, copied from the chosen hoodie in Gelato's catalogue.

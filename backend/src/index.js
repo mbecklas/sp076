@@ -27,6 +27,18 @@ const of100 = n => n <= 100 ? `${pad(n)}/100` : pad(n);
 const testOpen = env => (env.GELATO_ORDER_TYPE || 'draft') === 'draft';
 const pad = n => String(n).padStart(3, '0');
 const now = () => Math.floor(Date.now() / 1000);
+// EU members (ISO codes as Stripe uses them; Greece is GR). Shipping inside the EU costs SHIPPING_EU_CENTS.
+const EU_COUNTRIES = new Set('AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE'.split(','));
+const shipCountries = env => String(env.SHIP_COUNTRIES || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+// Shipping in cents to one country, or null if the shop doesn't ship there.
+function shippingFor(country, env) {
+  const c = String(country || '').toUpperCase();
+  if (!shipCountries(env).includes(c)) return null;
+  return Number(EU_COUNTRIES.has(c) ? env.SHIPPING_EU_CENTS : env.SHIPPING_WORLD_CENTS);
+}
+// Prices for the site, so the page never shows a different amount than Stripe charges.
+const pricing = env => ({ currency: env.CURRENCY, price: Number(env.PRICE_CENTS),
+  shipEU: Number(env.SHIPPING_EU_CENTS), shipWorld: Number(env.SHIPPING_WORLD_CENTS), countries: shipCountries(env) });
 
 export default {
   async fetch(request, env, ctx) {
@@ -63,7 +75,7 @@ async function listEditions(env) {
   ).bind(t).all();
   const sold = results.filter(r => r.status === 'sold').map(r => r.id);
   const held = results.filter(r => r.status === 'reserved').map(r => r.id);
-  return json({ total: TOTAL_EDITIONS, sold, held, available: TOTAL_EDITIONS - sold.length - held.length }, 200, { 'Cache-Control': 'no-store' });
+  return json({ total: TOTAL_EDITIONS, sold, held, available: TOTAL_EDITIONS - sold.length - held.length, pricing: pricing(env) }, 200, { 'Cache-Control': 'no-store' });
 }
 
 /* ------------------------------------------------------------------ checkout */
@@ -74,7 +86,9 @@ async function startCheckout(request, env) {
   const isTest = edition === TEST_EDITION && testOpen(env);
   if (!isTest && !isEdition(edition)) return json({ error: `Pick a number from 1 to 100, or ${EXTRA_EDITIONS.join(' or ')}.` }, 400);
   if (!SIZES.includes(size)) return json({ error: 'Pick a size: S, M, L or XL.' }, 400);
-  if (isTest) return json(await createCheckoutSession(env, edition, size, 'test', now()));
+  const country = String(body.country || '').toUpperCase();
+  if (shippingFor(country, env) == null) return json({ error: 'Pick the country it ships to.' }, 400);
+  if (isTest) return json(await createCheckoutSession(env, edition, size, 'test', now(), country));
 
   const t = now(), ipHash = await sha256(`${env.IP_SALT || 'sp076'}:${request.headers.get('CF-Connecting-IP') || ''}`);
   const mine = await env.DB.prepare(
@@ -94,7 +108,7 @@ async function startCheckout(request, env) {
   }
 
   try {
-    const out = await createCheckoutSession(env, edition, size, hold, t);
+    const out = await createCheckoutSession(env, edition, size, hold, t, country);
     await env.DB.prepare(`UPDATE editions SET session_id = ? WHERE id = ? AND hold_token = ?`).bind(out.sessionId, edition, hold).run();
     return json({ url: out.url, hold, holdUntil: t + HOLD_SECONDS });
   } catch (err) {
@@ -103,7 +117,7 @@ async function startCheckout(request, env) {
   }
 }
 
-async function createCheckoutSession(env, edition, size, hold, t) {
+async function createCheckoutSession(env, edition, size, hold, t, country) {
     const site = env.SITE_URL, test = edition === TEST_EDITION;
     const session = await stripe(env, 'POST', '/v1/checkout/sessions', {
       mode: 'payment',
@@ -118,10 +132,11 @@ async function createCheckoutSession(env, edition, size, hold, t) {
             : { name: `SP076 hoodie nº ${of100(edition)}`, description: `Size ${size}. One of one: this number is never made again.` },
         },
       }],
-      shipping_address_collection: { allowed_countries: env.SHIP_COUNTRIES.split(',').map(s => s.trim()) },
-      shipping_options: [{ shipping_rate_data: { type: 'fixed_amount', display_name: 'Tracked shipping', fixed_amount: { amount: Number(env.SHIPPING_CENTS), currency: env.CURRENCY } } }],
+      // Locked to the country picked on the site, so the shipping price always fits the address.
+      shipping_address_collection: { allowed_countries: [country] },
+      shipping_options: [{ shipping_rate_data: { type: 'fixed_amount', display_name: 'Tracked shipping', fixed_amount: { amount: shippingFor(country, env), currency: env.CURRENCY } } }],
       phone_number_collection: { enabled: true },   // couriers need a phone number
-      metadata: { edition: String(edition), size, hold },
+      metadata: { edition: String(edition), size, hold, country },
       payment_intent_data: { metadata: { edition: String(edition), size } },
       expires_at: t + CHECKOUT_SECONDS,
       success_url: `${site}?order=paid&session_id={CHECKOUT_SESSION_ID}`,
@@ -153,13 +168,14 @@ async function orderStatus(url, env) {
   const id = url.searchParams.get('session_id');
   if (!id) return json({ error: 'Missing session_id.' }, 400);
   const order = await env.DB.prepare(
-    `SELECT edition, size, reference, created_at, gelato_status, tracking_url FROM orders WHERE id = ?`
+    `SELECT edition, size, reference, created_at, gelato_status, tracking_url, amount_total, currency FROM orders WHERE id = ?`
   ).bind(id).first();
   if (order) return json({ status: order.tracking_url ? 'shipped' : 'paid', ...order });
   if (/^cs_[A-Za-z0-9_]+$/.test(id)) {            // the test hoodie has no order row: ask Stripe instead
     const s = await stripe(env, 'GET', `/v1/checkout/sessions/${id}`).catch(() => null);
     if (s && s.metadata && Number(s.metadata.edition) === TEST_EDITION && s.payment_status === 'paid') {
-      return json({ status: 'paid', edition: TEST_EDITION, size: s.metadata.size, reference: `SP076-101-${id.slice(-4).toUpperCase()}`, created_at: s.created });
+      return json({ status: 'paid', edition: TEST_EDITION, size: s.metadata.size, reference: `SP076-101-${id.slice(-4).toUpperCase()}`, created_at: s.created,
+        amount_total: s.amount_total, currency: s.currency });
     }
   }
   return json({ status: 'pending' });   // Stripe's webhook hasn't arrived yet; the page asks again
@@ -522,4 +538,4 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-export { formEncode, verifyStripeSignature, hmacHex, timingSafeEqual, parseMessage, buildNoteEmail, buildOwnerEmail, saleAlert };
+export { shippingFor, formEncode, verifyStripeSignature, hmacHex, timingSafeEqual, parseMessage, buildNoteEmail, buildOwnerEmail, saleAlert };

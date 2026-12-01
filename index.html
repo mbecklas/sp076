@@ -152,6 +152,9 @@ body.loud .likefx .lword{background:var(--l2);color:var(--paper)}
 .sizes.need{animation:need .45s}
 @keyframes need{25%,75%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
 .need-note{font-size:28px;line-height:1;color:var(--red);margin:0 0 8px}
+.ship{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:300 13px var(--sans);color:var(--grey)}
+.ship select{flex:1;min-width:0;height:40px;border:2px solid var(--ink);border-radius:0;background:var(--paper);color:var(--ink);font:700 14px var(--sans);padding:0 6px}
+.ship.need{animation:need .45s}
 .need-note:empty{display:none}
 .cta{width:100%;height:60px;background:var(--red);color:#fff;font:700 20px/1 var(--sans);letter-spacing:-.02em;transition:transform .1s}
 .cta:hover{background:#B81D16}
@@ -309,6 +312,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
   .buy{display:grid;grid-template-columns:auto 1fr;gap:0 8px;align-items:end}
   .price,.small{display:none}
   .need-note{grid-column:1/-1;order:-1;font-size:24px;margin:0 0 6px}
+  .ship{grid-column:1/-1;margin:0 0 6px}.ship select{height:36px}
   .sizes{margin:0;width:190px}.size{height:52px}
   .cta{height:52px;font-size:16px}
   .foot{height:72px;bottom:calc(var(--pad) + 30px)}
@@ -439,16 +443,17 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
         <div class="drag-note hand-ink">or drag it round ↻</div>
       </nav>
       <div class="buy">
-        <div class="price">€180<small>incl. VAT</small></div>
+        <div class="price" id="price">€60<small>incl. VAT</small></div>
         <div class="sizes" id="sizes" role="radiogroup" aria-label="Size">
           <button class="size" aria-pressed="false" data-size="S">S</button>
           <button class="size" aria-pressed="false" data-size="M">M</button>
           <button class="size" aria-pressed="false" data-size="L">L</button>
           <button class="size" aria-pressed="false" data-size="XL">XL</button>
         </div>
+        <label class="ship" id="ship"><span>ships to</span><select id="shipTo"><option value="">pick a country</option></select></label>
         <div class="need-note hand-ink" id="needNote"></div>
         <button class="cta" id="cta"><span id="ctaLbl">buy nº 042</span></button>
-        <p class="small">printed to order, tracked shipping.</p>
+        <p class="small" id="shipNote">printed to order, tracked shipping: €4 in the EU, €10 elsewhere.</p>
         <button class="ask" type="button" data-note>questions? write to us</button>
       </div>
     </aside>
@@ -487,9 +492,9 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
     <div class="dhead"><h2 id="dTitle">your order</h2><button class="close" id="closeDrawer">close</button></div>
     <div class="dbody">
       <div id="checkout">
-        <div class="line-item"><span id="oItem">Hoodie nº 042/100, size M</span><span>€180.00</span></div>
-        <div class="line-item"><span>Tracked shipping</span><span>€12.00</span></div>
-        <div class="line-item total"><span>Total</span><span>€192.00</span></div>
+        <div class="line-item"><span id="oItem">Hoodie nº 042/100, size M</span><span id="oPrice">€60.00</span></div>
+        <div class="line-item"><span>Tracked shipping</span><span id="oShip">€4.00</span></div>
+        <div class="line-item total"><span>Total</span><span id="oTotal">€64.00</span></div>
         <form id="form" novalidate>
           <fieldset>
             <legend>send it to</legend>
@@ -502,7 +507,6 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
             </div>
             <div class="f"><label for="fCountry">Country</label>
               <select id="fCountry" required autocomplete="country-name">
-                <option>United Kingdom</option><option>Netherlands</option><option>Belgium</option><option>Germany</option><option>France</option><option>Ireland</option><option>Portugal</option><option>Spain</option><option>Italy</option><option>Other (EU)</option>
               </select>
             </div>
           </fieldset>
@@ -515,7 +519,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
             </div>
             <p class="note">Prototype: no payment is taken. Placing the order marks this number as sold on this page only.</p>
           </fieldset>
-          <button class="submit" id="submit" type="submit"><span id="submitLbl">place order, €192</span></button>
+          <button class="submit" id="submit" type="submit"><span id="submitLbl">place order, €64</span></button>
         </form>
       </div>
       <div id="confirm" hidden>
@@ -525,10 +529,10 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
           <div class="r"><span>Order</span><span id="rId">SP076-042-0000</span></div>
           <div class="r"><span>Date</span><span id="rDate">--</span></div>
           <hr>
-          <div class="r"><span id="rItem">Hoodie 042/100, M</span><span>180.00</span></div>
-          <div class="r"><span>Shipping</span><span>12.00</span></div>
+          <div class="r"><span id="rItem">Hoodie 042/100, M</span><span id="rPrice">60.00</span></div>
+          <div class="r"><span>Shipping</span><span id="rShip">4.00</span></div>
           <hr>
-          <div class="r big-r"><span>Total EUR</span><span>192.00</span></div>
+          <div class="r big-r"><span>Total EUR</span><span id="rTotal">64.00</span></div>
           <div class="stamp">sold<small id="rStamp">nº 042 / 100</small></div>
           <div class="thanks hand-ink" id="thanksMsg">Cheers. This number’s yours now.<br>It won’t be made again.</div>
         </div>
@@ -583,12 +587,16 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 // 1-100, then city editions whose phone code is past 100 (Athens 210, New York 212).
 const EXTRA = [210, 212];
 const EDITIONS = [...Array.from({ length: 100 }, (_, i) => i + 1), ...EXTRA];
-const TOTAL = EDITIONS.length, PRICE = 180, SHIP = 12;
+const TOTAL = EDITIONS.length;
+// Prices in cents. The live shop sends its own (GET /api/editions -> pricing), so the page always matches Stripe.
+let SHOP = { price: 6000, shipEU: 400, shipWorld: 1000,
+  countries: 'AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE,GB'.split(',') };
+const EU = new Set('AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE'.split(','));
 const isEdition = n => EDITIONS.includes(n);
 const of100 = (txt, n) => n <= 100 ? `${txt}/100` : txt;   // nº 042/100, but nº 210 has no fraction
 const SEED_AVAILABLE = [3, 9, 17, 23, 31, 38, 42, 47, 56, 64, 71, 76, 88, 96, 210, 212]; // demo stock
 const API = (document.querySelector('meta[name="sp076-api"]').content || '').replace(/\/+$/, '');   // live shop if set
-const state = { ed: 42, size: null, sold: new Set(), held: new Set(), view: 'front', drawerOpen: false, noteOpen: false, sheetOpen: false };
+const state = { ed: 42, size: null, country: '', sold: new Set(), held: new Set(), view: 'front', drawerOpen: false, noteOpen: false, sheetOpen: false };
 if (!API) for (const i of EDITIONS) if (!SEED_AVAILABLE.includes(i)) state.sold.add(i);   // demo stock
 const edParam = new URLSearchParams(location.search).get('ed');
 if (edParam !== null && /^\d+$/.test(edParam)) state.ed = +edParam;   // ?ed=0 opens nº 00/00 (checked against SPECIAL below)
@@ -1722,13 +1730,46 @@ $('#sizes').addEventListener('click', e => {
   state.size = b.dataset.size; $$('.size').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#needNote').textContent = '';
 });
 
+// shipping country: one price inside the EU, another elsewhere (amounts from SHOP)
+const money = c => `€${(c / 100).toFixed(c % 100 ? 2 : 0)}`, cents2 = c => (c / 100).toFixed(2);
+const shipCents = c => EU.has(c) ? SHOP.shipEU : SHOP.shipWorld;
+const countryName = (() => { try { const d = new Intl.DisplayNames(['en'], { type: 'region' }); return c => d.of(c); } catch { return c => c; } })();
+function guessCountry() {
+  try { const saved = localStorage.getItem('sp076-ship'); if (saved) return saved; } catch {}
+  for (const l of navigator.languages || [navigator.language]) { const m = /-([A-Z]{2})$/i.exec(l || ''); if (m) return m[1].toUpperCase(); }
+  return '';
+}
+function renderShip() {
+  const list = SHOP.countries.map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1]));
+  if (!SHOP.countries.includes(state.country)) state.country = '';
+  const opts = list.map(([c, n]) => `<option value="${c}">${n} · ${money(shipCents(c))}</option>`).join('');
+  $('#shipTo').innerHTML = `<option value="">pick a country</option>${opts}`; $('#shipTo').value = state.country;
+  $('#fCountry').innerHTML = list.map(([c, n]) => `<option value="${c}">${n}</option>`).join('');
+  const ship = state.country ? shipCents(state.country) : SHOP.shipEU, total = SHOP.price + ship;
+  $('#price').firstChild.textContent = money(SHOP.price);
+  $('#shipNote').textContent = state.country
+    ? `printed to order, ${money(ship)} tracked shipping to ${countryName(state.country)}.`
+    : `printed to order, tracked shipping: ${money(SHOP.shipEU)} in the EU, ${money(SHOP.shipWorld)} elsewhere.`;
+  $('#oPrice').textContent = '€' + cents2(SHOP.price); $('#oShip').textContent = '€' + cents2(ship); $('#oTotal').textContent = '€' + cents2(total);
+  $('#rPrice').textContent = cents2(SHOP.price); $('#rShip').textContent = cents2(ship); $('#rTotal').textContent = cents2(total);
+  $('#submitLbl').textContent = `place order, ${money(total)}`;
+}
+$('#shipTo').addEventListener('change', e => {
+  state.country = e.target.value; $('#needNote').textContent = '';
+  try { if (state.country) localStorage.setItem('sp076-ship', state.country); } catch {}
+  renderShip();
+});
+state.country = guessCountry(); renderShip();
+
 // order form
 const drawer = $('#drawer'), scrim = $('#scrim');
 function openDrawer(o) { state.drawerOpen = o; drawer.classList.toggle('open', o); scrim.classList.toggle('open', o); if (o) setTimeout(() => { $('#fName').focus({ preventScroll: true }); $('.dbody').scrollLeft = 0; }, 470); }
 $('#cta').addEventListener('click', () => {
   if (isSold(state.ed)) return;
   if (!state.size) { const s = $('#sizes'); s.classList.remove('need'); void s.offsetWidth; s.classList.add('need'); $('#needNote').textContent = 'pick a size first ↑'; return; }
+  if (!state.country) { const s = $('#ship'); s.classList.remove('need'); void s.offsetWidth; s.classList.add('need'); $('#needNote').textContent = 'where does it ship to? ↑'; $('#shipTo').focus(); return; }
   if (API) { startCheckout(); return; }
+  $('#fCountry').value = state.country;
   $('#oItem').textContent = `Hoodie nº ${of100(pad(state.ed), state.ed)}, size ${state.size}`;
   $('#checkout').hidden = false; $('#confirm').hidden = true;
   openDrawer(true);
@@ -1771,7 +1812,7 @@ $('#form').addEventListener('submit', e => {
   btn.disabled = true; $('#submitLbl').textContent = 'placing order…';
   setTimeout(() => {
     state.sold.add(ed);
-    btn.disabled = false; $('#submitLbl').textContent = `place order, €${PRICE + SHIP}`;
+    btn.disabled = false; renderShip();
     const d = new Date();
     $('#rId').textContent = `SP076-${p}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     $('#rDate').textContent = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getFullYear()).slice(2)}`;
@@ -1793,6 +1834,7 @@ async function loadStock() {
   try {
     const d = await api('/api/editions');
     state.sold = new Set(d.sold); state.held = new Set(d.held);
+    if (d.pricing && Array.isArray(d.pricing.countries)) { SHOP = d.pricing; renderShip(); }
     renderUI(false); redrawGarment();
   } catch (err) { console.warn('Stock not loaded:', err.message); }
 }
@@ -1800,7 +1842,7 @@ async function startCheckout() {
   const lbl = $('#ctaLbl'), ed = state.ed;
   lbl.textContent = 'opening checkout…';
   try {
-    const { url } = await api('/api/checkout', { edition: SPECIAL[ed] ? SPECIAL[ed].checkout : ed, size: state.size });
+    const { url } = await api('/api/checkout', { edition: SPECIAL[ed] ? SPECIAL[ed].checkout : ed, size: state.size, country: state.country });
     location.href = url;                                   // Stripe's payment page
   } catch (err) {
     $('#needNote').textContent = err.message;
@@ -1832,6 +1874,7 @@ async function handleReturn() {
         const p = spEd !== undefined ? SPECIAL[spEd].label : pad(o.edition);
         state.ed = spEd ?? o.edition; syncEdParam();
         $('#rId').textContent = o.reference;
+        if (o.amount_total) { $('#rPrice').textContent = cents2(SHOP.price); $('#rShip').textContent = cents2(o.amount_total - SHOP.price); $('#rTotal').textContent = cents2(o.amount_total); }
         $('#rDate').textContent = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getFullYear()).slice(2)}`;
         $('#rItem').textContent = `Hoodie ${o.edition > 100 && spEd === undefined ? p : `${p}/100`}, ${o.size}`; $('#rStamp').textContent = `nº ${o.edition > 100 && spEd === undefined ? p : `${p} / 100`}`;
         $('#thanksMsg').innerHTML = 'Paid. This number’s yours now.<br>We’ll email tracking when it ships.';

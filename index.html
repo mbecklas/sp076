@@ -455,8 +455,8 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
           <button class="size" aria-pressed="false" data-size="XL">XL</button>
         </div>
         <div class="ship" id="ship" role="group" aria-label="Ships to">
-          <button class="zone" type="button" aria-pressed="false" data-zone="eu"><i></i>EU + UK, <span data-ship="eu">€4</span></button>
-          <button class="zone" type="button" aria-pressed="false" data-zone="world"><i></i>other, <span data-ship="world">€10</span></button>
+          <button class="zone" type="button" aria-pressed="false" data-zone="eu"><i></i>EU + UK</button>
+          <button class="zone" type="button" aria-pressed="false" data-zone="world"><i></i>other</button>
         </div>
         <div class="need-note hand-ink" id="needNote"></div>
         <button class="cta" id="cta"><span id="ctaLbl">buy nº 042</span></button>
@@ -1739,10 +1739,8 @@ const money = c => `€${(c / 100).toFixed(c % 100 ? 2 : 0)}`, cents2 = c => (c 
 const shipCents = z => z === 'world' ? SHOP.shipWorld : SHOP.shipEU;
 function renderShip() {
   $$('.zone').forEach(b => b.setAttribute('aria-pressed', b.dataset.zone === state.zone));
-  $$('[data-ship]').forEach(e => e.textContent = money(shipCents(e.dataset.ship)));
   const ship = shipCents(state.zone), total = SHOP.price + ship;
   $('#price').firstChild.textContent = money(SHOP.price);
-  $('#shipNote').textContent = state.zone ? `printed to order, ${money(ship)} tracked shipping.` : 'printed to order, tracked shipping.';
   $('#oPrice').textContent = '€' + cents2(SHOP.price); $('#oShip').textContent = '€' + cents2(ship); $('#oTotal').textContent = '€' + cents2(total);
   $('#rPrice').textContent = cents2(SHOP.price); $('#rShip').textContent = cents2(ship); $('#rTotal').textContent = cents2(total);
   $('#submitLbl').textContent = `place order, ${money(total)}`;

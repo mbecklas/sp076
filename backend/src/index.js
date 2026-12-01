@@ -27,18 +27,20 @@ const of100 = n => n <= 100 ? `${pad(n)}/100` : pad(n);
 const testOpen = env => (env.GELATO_ORDER_TYPE || 'draft') === 'draft';
 const pad = n => String(n).padStart(3, '0');
 const now = () => Math.floor(Date.now() / 1000);
-// EU members (ISO codes as Stripe uses them; Greece is GR). Shipping inside the EU costs SHIPPING_EU_CENTS.
-const EU_COUNTRIES = new Set('AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE'.split(','));
-const shipCountries = env => String(env.SHIP_COUNTRIES || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
-// Shipping in cents to one country, or null if the shop doesn't ship there.
-function shippingFor(country, env) {
-  const c = String(country || '').toUpperCase();
-  if (!shipCountries(env).includes(c)) return null;
-  return Number(EU_COUNTRIES.has(c) ? env.SHIPPING_EU_CENTS : env.SHIPPING_WORLD_CENTS);
+// Two shipping zones: "eu" (EU + UK) and "world" (everything else the shop ships to).
+const codes = v => String(v || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+// { cents, countries } for a zone, or null for an unknown zone.
+function shippingFor(zone, env) {
+  if (zone === 'eu') return { cents: Number(env.SHIPPING_EU_CENTS), countries: codes(env.SHIP_COUNTRIES_EU) };
+  if (zone === 'world') {
+    const eu = new Set(codes(env.SHIP_COUNTRIES_EU));   // a country is never in both zones
+    return { cents: Number(env.SHIPPING_WORLD_CENTS), countries: codes(env.SHIP_COUNTRIES_WORLD).filter(c => !eu.has(c)) };
+  }
+  return null;
 }
 // Prices for the site, so the page never shows a different amount than Stripe charges.
 const pricing = env => ({ currency: env.CURRENCY, price: Number(env.PRICE_CENTS),
-  shipEU: Number(env.SHIPPING_EU_CENTS), shipWorld: Number(env.SHIPPING_WORLD_CENTS), countries: shipCountries(env) });
+  shipEU: Number(env.SHIPPING_EU_CENTS), shipWorld: Number(env.SHIPPING_WORLD_CENTS) });
 
 export default {
   async fetch(request, env, ctx) {
@@ -86,9 +88,9 @@ async function startCheckout(request, env) {
   const isTest = edition === TEST_EDITION && testOpen(env);
   if (!isTest && !isEdition(edition)) return json({ error: `Pick a number from 1 to 100, or ${EXTRA_EDITIONS.join(' or ')}.` }, 400);
   if (!SIZES.includes(size)) return json({ error: 'Pick a size: S, M, L or XL.' }, 400);
-  const country = String(body.country || '').toUpperCase();
-  if (shippingFor(country, env) == null) return json({ error: 'Pick the country it ships to.' }, 400);
-  if (isTest) return json(await createCheckoutSession(env, edition, size, 'test', now(), country));
+  const zone = String(body.zone || '');
+  if (!shippingFor(zone, env)) return json({ error: 'Tick where it ships to: EU + UK, or other.' }, 400);
+  if (isTest) return json(await createCheckoutSession(env, edition, size, 'test', now(), zone));
 
   const t = now(), ipHash = await sha256(`${env.IP_SALT || 'sp076'}:${request.headers.get('CF-Connecting-IP') || ''}`);
   const mine = await env.DB.prepare(
@@ -108,7 +110,7 @@ async function startCheckout(request, env) {
   }
 
   try {
-    const out = await createCheckoutSession(env, edition, size, hold, t, country);
+    const out = await createCheckoutSession(env, edition, size, hold, t, zone);
     await env.DB.prepare(`UPDATE editions SET session_id = ? WHERE id = ? AND hold_token = ?`).bind(out.sessionId, edition, hold).run();
     return json({ url: out.url, hold, holdUntil: t + HOLD_SECONDS });
   } catch (err) {
@@ -117,7 +119,8 @@ async function startCheckout(request, env) {
   }
 }
 
-async function createCheckoutSession(env, edition, size, hold, t, country) {
+async function createCheckoutSession(env, edition, size, hold, t, zone) {
+    const ship = shippingFor(zone, env);
     const site = env.SITE_URL, test = edition === TEST_EDITION;
     const session = await stripe(env, 'POST', '/v1/checkout/sessions', {
       mode: 'payment',
@@ -132,11 +135,11 @@ async function createCheckoutSession(env, edition, size, hold, t, country) {
             : { name: `SP076 hoodie nº ${of100(edition)}`, description: `Size ${size}. One of one: this number is never made again.` },
         },
       }],
-      // Locked to the country picked on the site, so the shipping price always fits the address.
-      shipping_address_collection: { allowed_countries: [country] },
-      shipping_options: [{ shipping_rate_data: { type: 'fixed_amount', display_name: 'Tracked shipping', fixed_amount: { amount: shippingFor(country, env), currency: env.CURRENCY } } }],
+      // Only the zone's countries can be picked, so the shipping price always fits the address.
+      shipping_address_collection: { allowed_countries: ship.countries },
+      shipping_options: [{ shipping_rate_data: { type: 'fixed_amount', display_name: 'Tracked shipping', fixed_amount: { amount: ship.cents, currency: env.CURRENCY } } }],
       phone_number_collection: { enabled: true },   // couriers need a phone number
-      metadata: { edition: String(edition), size, hold, country },
+      metadata: { edition: String(edition), size, hold, zone },
       payment_intent_data: { metadata: { edition: String(edition), size } },
       expires_at: t + CHECKOUT_SECONDS,
       success_url: `${site}?order=paid&session_id={CHECKOUT_SESSION_ID}`,

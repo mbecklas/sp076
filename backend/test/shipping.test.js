@@ -2,17 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { shippingFor } from '../src/index.js';
 
-const env = { SHIP_COUNTRIES: 'NL,DE,GR,GB', SHIPPING_EU_CENTS: '400', SHIPPING_WORLD_CENTS: '1000' };
+const env = { SHIP_COUNTRIES_EU: 'NL,DE,GB', SHIP_COUNTRIES_WORLD: 'US, ch,GB', SHIPPING_EU_CENTS: '400', SHIPPING_WORLD_CENTS: '1000' };
 
-test('EU countries pay the EU rate, others the world rate', () => {
-  assert.equal(shippingFor('NL', env), 400);
-  assert.equal(shippingFor('gr', env), 400);
-  assert.equal(shippingFor('GB', env), 1000);
+test('EU + UK zone', () => {
+  assert.deepEqual(shippingFor('eu', env), { cents: 400, countries: ['NL', 'DE', 'GB'] });
 });
 
-test('countries the shop does not ship to are refused', () => {
-  assert.equal(shippingFor('US', env), null);
-  assert.equal(shippingFor('FR', env), null);   // EU, but not in SHIP_COUNTRIES
+test('other zone never repeats an EU + UK country', () => {
+  assert.deepEqual(shippingFor('world', env), { cents: 1000, countries: ['US', 'CH'] });
+});
+
+test('unknown zones are refused', () => {
   assert.equal(shippingFor('', env), null);
+  assert.equal(shippingFor('NL', env), null);
   assert.equal(shippingFor(undefined, env), null);
 });

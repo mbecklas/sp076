@@ -14,10 +14,12 @@ CREATE TABLE IF NOT EXISTS editions (
   ip_hash        TEXT              -- hashed visitor IP, to stop one person holding many numbers
 );
 
--- One row per paid order. id is the Stripe Checkout session id, so a repeated
--- Stripe webhook can never create a second order.
+-- One row per paid hoodie. A checkout (the crate on the site) can hold several hoodies: their rows
+-- share session_id (the Stripe Checkout session) and reference. The first row's id is the session id,
+-- the others are "<session id>:<number>", so a repeated Stripe webhook can never create a second order.
 CREATE TABLE IF NOT EXISTS orders (
   id               TEXT PRIMARY KEY,
+  session_id       TEXT,
   edition          INTEGER NOT NULL UNIQUE REFERENCES editions(id),
   size             TEXT    NOT NULL,
   email            TEXT,
@@ -35,6 +37,7 @@ CREATE TABLE IF NOT EXISTS orders (
   tracking_url     TEXT,
   shipped_email_at INTEGER
 );
+CREATE INDEX IF NOT EXISTS orders_session ON orders (session_id);
 
 -- All 100 numbers start free.
 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100)

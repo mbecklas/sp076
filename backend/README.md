@@ -18,7 +18,12 @@ and Gelato's price per hoodie.
   32 minutes and Stripe's checkout closes after 31, so a payment can never land on a number someone
   else has. Cancelling on Stripe's page frees the number straight away; abandoned checkouts free it
   when Stripe expires them.
-- **One visitor can hold at most 2 numbers at a time**, so nobody can block the whole run.
+- **A crate checks out as one order.** Visitors collect up to 5 numbers in a crate (the site's cart,
+  kept in their browser; nothing is held while it sits there). At checkout every number is held under
+  one token, or none is: if one was taken meanwhile, the rest are given back and the site crosses it
+  out. One Stripe payment, shipping charged once, one Gelato order and parcel. Each hoodie still gets
+  its own orders row; rows of one checkout share `session_id` and `reference`.
+- **One visitor can have at most 2 checkouts open at a time**, so nobody can block the whole run.
 - **Repeated webhooks are harmless.** Orders are keyed by the Stripe session; Gelato is only called
   if the order has no Gelato id yet, and a failed Gelato call makes Stripe retry later.
 - **Print files stay private.** They ship with the Worker as static assets, but every request goes
@@ -137,8 +142,8 @@ These come from Gelato's public examples. Check them against your account's API 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/editions` | `{ sold: [...], held: [...], available }` |
-| POST | `/api/checkout` | body `{ edition, size }`, returns `{ url }` for Stripe Checkout |
-| POST | `/api/release` | body `{ hold }`: frees a number when the customer cancels |
+| POST | `/api/checkout` | body `{ items: [{ edition, size }, …], zone }` (or the older `{ edition, size, zone }`), returns `{ url }` for Stripe Checkout; 409 with `gone: [...]` if a number was taken |
+| POST | `/api/release` | body `{ hold }`: frees every number in that checkout when the customer cancels |
 | GET | `/api/order?session_id=` | order status for the thank-you screen |
 | POST | `/api/stripe/webhook` | Stripe events (signature checked) |
 | POST | `/api/gelato/webhook?token=` | Gelato status and tracking (token checked) |

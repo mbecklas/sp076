@@ -2,8 +2,8 @@
  * SP076 shop backend: one Cloudflare Worker.
  *
  *   GET  /api/editions          which numbers are sold or on hold
- *   POST /api/checkout          hold a number and open Stripe Checkout
- *   POST /api/release           give a held number back (customer cancelled)
+ *   POST /api/checkout          hold every number in the visitor's crate and open one Stripe Checkout
+ *   POST /api/release           give held numbers back (customer cancelled)
  *   GET  /api/order             order status for the "thank you" screen
  *   POST /api/stripe/webhook    Stripe says paid / expired -> sell or free the number, send to Gelato
  *   POST /api/gelato/webhook    Gelato says shipped -> store tracking, email the customer
@@ -13,7 +13,8 @@
 
 const HOLD_SECONDS = 32 * 60;          // a number is held this long while its owner is in checkout
 const CHECKOUT_SECONDS = 31 * 60;      // Stripe's session ends before the hold does (Stripe minimum is 30 min)
-const MAX_HOLDS_PER_VISITOR = 2;
+const MAX_HOLDS_PER_VISITOR = 2;       // open checkouts per visitor (each can hold several numbers)
+const MAX_PER_ORDER = 5;               // hoodies in one checkout (keep in step with index.html)
 const FILE_LINK_SECONDS = 14 * 24 * 3600;
 const SIZES = ['S', 'M', 'L', 'XL'];
 // nº 101 is the owner's test hoodie (shown on the site as 00/00). It is not one of the 100: it skips the
@@ -82,103 +83,146 @@ async function listEditions(env) {
 
 /* ------------------------------------------------------------------ checkout */
 
+// Reads the crate from a checkout request: { items: [{ edition, size }, …], zone }.
+// The old one-number form { edition, size, zone } still works. Returns { items } or { error }.
+function parseCart(body, env) {
+  const raw = Array.isArray(body.items) ? body.items : [{ edition: body.edition, size: body.size }];
+  if (!raw.length) return { error: 'Your crate is empty.' };
+  if (raw.length > MAX_PER_ORDER) return { error: `Up to ${MAX_PER_ORDER} hoodies per order.` };
+  const items = [], seen = new Set();
+  for (const it of raw) {
+    const edition = Number(it && it.edition), size = String((it && it.size) || '').toUpperCase();
+    const isTest = edition === TEST_EDITION && testOpen(env);
+    if (!isTest && !isEdition(edition)) return { error: `Pick a number from 1 to 100, or ${EXTRA_EDITIONS.join(' or ')}.` };
+    if (!SIZES.includes(size)) return { error: `Pick a size for nº ${pad(edition)}: S, M, L or XL.` };
+    if (seen.has(edition)) return { error: `Nº ${pad(edition)} is in your crate twice. Each number exists once.` };
+    seen.add(edition); items.push({ edition, size });
+  }
+  if (seen.has(TEST_EDITION) && items.length > 1) return { error: 'The test piece checks out on its own.' };
+  return { items };
+}
+
 async function startCheckout(request, env) {
   const body = await request.json().catch(() => ({}));
-  const edition = Number(body.edition), size = String(body.size || '').toUpperCase();
-  const isTest = edition === TEST_EDITION && testOpen(env);
-  if (!isTest && !isEdition(edition)) return json({ error: `Pick a number from 1 to 100, or ${EXTRA_EDITIONS.join(' or ')}.` }, 400);
-  if (!SIZES.includes(size)) return json({ error: 'Pick a size: S, M, L or XL.' }, 400);
+  const cart = parseCart(body, env);
+  if (cart.error) return json({ error: cart.error }, 400);
+  const { items } = cart;
   const zone = String(body.zone || '');
   if (!shippingFor(zone, env)) return json({ error: 'Tick where it ships to: EU + UK, or other.' }, 400);
-  if (isTest) return json(await createCheckoutSession(env, edition, size, 'test', now(), zone));
+  if (items[0].edition === TEST_EDITION) return json(await createCheckoutSession(env, items, 'test', now(), zone));
 
   const t = now(), ipHash = await sha256(`${env.IP_SALT || 'sp076'}:${request.headers.get('CF-Connecting-IP') || ''}`);
   const mine = await env.DB.prepare(
-    `SELECT COUNT(*) AS n FROM editions WHERE status = 'reserved' AND reserved_until > ? AND ip_hash = ?`
+    `SELECT COUNT(DISTINCT hold_token) AS n FROM editions WHERE status = 'reserved' AND reserved_until > ? AND ip_hash = ?`
   ).bind(t, ipHash).first();
-  if (mine.n >= MAX_HOLDS_PER_VISITOR) return json({ error: 'You already have numbers on hold. Finish or cancel that checkout first.' }, 429);
+  if (mine.n >= MAX_HOLDS_PER_VISITOR) return json({ error: 'You already have a checkout open. Finish or cancel it first.' }, 429);
 
-  // Hold the number in one atomic step: only succeeds if it is free (or its old hold ran out).
+  // Hold every number under one token. Each UPDATE only succeeds if that number is free (or its old hold
+  // ran out); if any of them is taken, the ones we did get are given straight back.
   const hold = crypto.randomUUID();
-  const taken = await env.DB.prepare(
+  const res = await env.DB.batch(items.map(it => env.DB.prepare(
     `UPDATE editions SET status = 'reserved', reserved_until = ?, hold_token = ?, session_id = NULL, size = ?, ip_hash = ?
      WHERE id = ? AND (status = 'available' OR (status = 'reserved' AND reserved_until <= ?))`
-  ).bind(t + HOLD_SECONDS, hold, size, ipHash, edition, t).run();
-  if (taken.meta.changes !== 1) {
-    const row = await env.DB.prepare(`SELECT status FROM editions WHERE id = ?`).bind(edition).first();
-    return json({ error: row && row.status === 'sold' ? `Nº ${pad(edition)} is sold.` : `Someone is checking out nº ${pad(edition)} right now. Try another number, or check back in half an hour.` }, 409);
+  ).bind(t + HOLD_SECONDS, hold, it.size, ipHash, it.edition, t)));
+  const gone = items.filter((it, i) => res[i].meta.changes !== 1).map(it => it.edition);
+  if (gone.length) {
+    await freeHold(env, hold);
+    const { results } = await env.DB.prepare(`SELECT id FROM editions WHERE status = 'sold' AND id IN (${gone.map(() => '?').join(',')})`).bind(...gone).all();
+    const sold = results.map(r => r.id);
+    const error = gone.length > 1
+      ? `These went while you were digging: ${gone.map(n => `nº ${pad(n)}`).join(', ')}. Take them out of your crate to check out.`
+      : sold.length ? `Nº ${pad(gone[0])} is sold. Take it out of your crate to check out.`
+      : `Someone is checking out nº ${pad(gone[0])} right now. Take it out of your crate, or try again in half an hour.`;
+    return json({ error, gone, sold }, 409);
   }
 
   try {
-    const out = await createCheckoutSession(env, edition, size, hold, t, zone);
-    await env.DB.prepare(`UPDATE editions SET session_id = ? WHERE id = ? AND hold_token = ?`).bind(out.sessionId, edition, hold).run();
+    const out = await createCheckoutSession(env, items, hold, t, zone);
+    await env.DB.prepare(`UPDATE editions SET session_id = ? WHERE hold_token = ?`).bind(out.sessionId, hold).run();
     return json({ url: out.url, hold, holdUntil: t + HOLD_SECONDS });
   } catch (err) {
-    await env.DB.prepare(`UPDATE editions SET status = 'available', reserved_until = NULL, hold_token = NULL WHERE id = ? AND hold_token = ?`).bind(edition, hold).run();
+    await freeHold(env, hold);
     throw err;
   }
 }
 
-async function createCheckoutSession(env, edition, size, hold, t, zone) {
+const itemsMeta = items => items.map(it => `${it.edition}:${it.size}`).join(',');
+
+async function createCheckoutSession(env, items, hold, t, zone) {
     const ship = shippingFor(zone, env);
-    const site = env.SITE_URL, test = edition === TEST_EDITION;
+    const site = env.SITE_URL;
     const session = await stripe(env, 'POST', '/v1/checkout/sessions', {
       mode: 'payment',
       client_reference_id: hold,
-      line_items: [{
+      line_items: items.map(({ edition, size }) => ({
         quantity: 1,
         price_data: {
           currency: env.CURRENCY,
           unit_amount: Number(env.PRICE_CENTS),
-          product_data: test
+          product_data: edition === TEST_EDITION
             ? { name: 'SP076 hoodie nº 00/00 (test piece)', description: `Size ${size}. Owner's test hoodie, sent to Gelato as nº 101.` }
             : { name: `SP076 hoodie nº ${of100(edition)}`, description: `Size ${size}. One of one: this number is never made again.` },
         },
-      }],
+      })),
       // Only the zone's countries can be picked, so the shipping price always fits the address.
+      // Shipping is charged once per order, however many hoodies are in it (they go in one parcel).
       shipping_address_collection: { allowed_countries: ship.countries },
       shipping_options: [{ shipping_rate_data: { type: 'fixed_amount', display_name: 'Tracked shipping', fixed_amount: { amount: ship.cents, currency: env.CURRENCY } } }],
       phone_number_collection: { enabled: true },   // couriers need a phone number
-      metadata: { edition: String(edition), size, hold, zone },
-      payment_intent_data: { metadata: { edition: String(edition), size } },
+      metadata: { items: itemsMeta(items), hold, zone },
+      payment_intent_data: { metadata: { items: itemsMeta(items) } },
       expires_at: t + CHECKOUT_SECONDS,
       success_url: `${site}?order=paid&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${site}?order=cancelled&hold=${hold}&edition=${edition}`,
+      cancel_url: `${site}?order=cancelled&hold=${hold}`,
     });
     return { url: session.url, sessionId: session.id, hold };
+}
+
+// The hoodies in a Stripe session: metadata.items "42:M,7:L", or the older edition + size (one number).
+function sessionItems(meta) {
+  meta = meta || {};
+  if (meta.items) return meta.items.split(',').map(p => p.split(':')).map(([e, s]) => ({ edition: Number(e), size: s }));
+  return meta.edition ? [{ edition: Number(meta.edition), size: meta.size }] : [];
 }
 
 async function releaseHold(request, env) {
   const { hold } = await request.json().catch(() => ({}));
   if (!hold) return json({ error: 'Missing hold.' }, 400);
-  const row = await env.DB.prepare(`SELECT id, session_id FROM editions WHERE hold_token = ? AND status = 'reserved'`).bind(hold).first();
-  if (!row) return json({ released: false });
-  // Close the Stripe page first so it can't be paid after the number is freed.
-  if (row.session_id) {
-    try { await stripe(env, 'POST', `/v1/checkout/sessions/${row.session_id}/expire`, {}); }
-    catch (err) { const s = await stripe(env, 'GET', `/v1/checkout/sessions/${row.session_id}`).catch(() => null); if (s && s.status === 'complete') return json({ released: false }); }
+  const { results } = await env.DB.prepare(`SELECT id, session_id FROM editions WHERE hold_token = ? AND status = 'reserved'`).bind(hold).all();
+  if (!results.length) return json({ released: false });
+  // Close the Stripe page first so it can't be paid after the numbers are freed.
+  const sid = (results.find(r => r.session_id) || {}).session_id;
+  if (sid) {
+    try { await stripe(env, 'POST', `/v1/checkout/sessions/${sid}/expire`, {}); }
+    catch (err) { const s = await stripe(env, 'GET', `/v1/checkout/sessions/${sid}`).catch(() => null); if (s && s.status === 'complete') return json({ released: false }); }
   }
-  await freeHold(env, row.id, hold);
-  return json({ released: true, edition: row.id });
+  await freeHold(env, hold);
+  return json({ released: true, editions: results.map(r => r.id) });
 }
 
-const freeHold = (env, edition, hold) => env.DB.prepare(
+// Frees every number held under this token (a whole crate is held under one token).
+const freeHold = (env, hold) => env.DB.prepare(
   `UPDATE editions SET status = 'available', reserved_until = NULL, hold_token = NULL, session_id = NULL, size = NULL, ip_hash = NULL
-   WHERE id = ? AND hold_token = ? AND status = 'reserved'`
-).bind(edition, hold).run();
+   WHERE hold_token = ? AND status = 'reserved'`
+).bind(hold).run();
 
 async function orderStatus(url, env) {
   const id = url.searchParams.get('session_id');
   if (!id) return json({ error: 'Missing session_id.' }, 400);
-  const order = await env.DB.prepare(
-    `SELECT edition, size, reference, created_at, gelato_status, tracking_url, amount_total, currency FROM orders WHERE id = ?`
-  ).bind(id).first();
-  if (order) return json({ status: order.tracking_url ? 'shipped' : 'paid', ...order });
+  const { results } = await env.DB.prepare(
+    `SELECT edition, size, reference, created_at, gelato_status, tracking_url, amount_total, currency FROM orders
+     WHERE session_id = ? OR id = ? ORDER BY rowid`
+  ).bind(id, id).all();
+  if (results.length) {
+    const o = results[0];
+    return json({ status: o.tracking_url ? 'shipped' : 'paid', ...o, items: results.map(r => ({ edition: r.edition, size: r.size })) });
+  }
   if (/^cs_[A-Za-z0-9_]+$/.test(id)) {            // the test hoodie has no order row: ask Stripe instead
     const s = await stripe(env, 'GET', `/v1/checkout/sessions/${id}`).catch(() => null);
-    if (s && s.metadata && Number(s.metadata.edition) === TEST_EDITION && s.payment_status === 'paid') {
-      return json({ status: 'paid', edition: TEST_EDITION, size: s.metadata.size, reference: `SP076-101-${id.slice(-4).toUpperCase()}`, created_at: s.created,
-        amount_total: s.amount_total, currency: s.currency });
+    const items = s ? sessionItems(s.metadata) : [];
+    if (items.length === 1 && items[0].edition === TEST_EDITION && s.payment_status === 'paid') {
+      return json({ status: 'paid', edition: TEST_EDITION, size: items[0].size, items, reference: `SP076-101-${id.slice(-4).toUpperCase()}`,
+        created_at: s.created, amount_total: s.amount_total, currency: s.currency });
     }
   }
   return json({ status: 'pending' });   // Stripe's webhook hasn't arrived yet; the page asks again
@@ -201,8 +245,8 @@ async function stripeWebhook(request, env, ctx) {
       break;
     case 'checkout.session.expired':
     case 'checkout.session.async_payment_failed': {
-      const { edition, hold } = session.metadata || {};
-      if (edition && hold) await freeHold(env, Number(edition), hold);
+      const { hold } = session.metadata || {};
+      if (hold) await freeHold(env, hold);
       break;
     }
   }
@@ -210,53 +254,59 @@ async function stripeWebhook(request, env, ctx) {
 }
 
 async function recordPaidOrder(session, env) {
-  const edition = Number(session.metadata.edition), size = session.metadata.size;
+  const items = sessionItems(session.metadata);
+  if (!items.length) throw new Error(`Paid session ${session.id} has no hoodies in its metadata.`);
   const details = session.customer_details || {};
   const ship = (session.collected_information && session.collected_information.shipping_details) || session.shipping_details || {};
-  const reference = `SP076-${pad(edition)}-${session.id.slice(-4).toUpperCase()}`;
+  const reference = `SP076-${pad(items[0].edition)}-${session.id.slice(-4).toUpperCase()}`;
+  const who = { email: details.email || null, name: ship.name || details.name || null, phone: details.phone || null,
+    address_json: JSON.stringify(ship.address || details.address || {}) };
 
-  if (edition === TEST_EDITION) {                 // test hoodie: straight to a Gelato draft, nothing stored
+  if (items[0].edition === TEST_EDITION) {        // test hoodie: straight to a Gelato draft, nothing stored
     if (!testOpen(env)) throw new Error('Test hoodie paid while Gelato orders are live; not sent.');
-    const g = await createGelatoOrder({
-      edition, size, reference, email: details.email || null, name: ship.name || details.name || null, phone: details.phone || null,
-      address_json: JSON.stringify(ship.address || details.address || {}), currency: session.currency,
-    }, env);
+    const g = await createGelatoOrder([{ ...items[0], reference, ...who, currency: session.currency }], env);
     console.log('Test hoodie Gelato draft', g.id, reference);
     return;
   }
 
-  // Sell the number and store the order together. INSERT OR IGNORE makes a repeated webhook harmless.
-  await env.DB.batch([
+  // Sell the numbers and store one row per hoodie, all in one batch. The rows share session_id and reference;
+  // the first row's id is the session id (as before the crate), the others add their number.
+  // INSERT OR IGNORE makes a repeated webhook harmless.
+  await env.DB.batch(items.flatMap((it, i) => [
     env.DB.prepare(
-      `INSERT OR IGNORE INTO orders (id, edition, size, email, name, phone, address_json, amount_total, currency, created_at, reference)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(session.id, edition, size, details.email || null, ship.name || details.name || null, details.phone || null,
-      JSON.stringify(ship.address || details.address || {}), session.amount_total, session.currency, now(), reference),
-    env.DB.prepare(`UPDATE editions SET status = 'sold', reserved_until = NULL, hold_token = NULL, ip_hash = NULL WHERE id = ?`).bind(edition),
-  ]);
+      `INSERT OR IGNORE INTO orders (id, session_id, edition, size, email, name, phone, address_json, amount_total, currency, created_at, reference)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(i ? `${session.id}:${it.edition}` : session.id, session.id, it.edition, it.size, who.email, who.name, who.phone, who.address_json,
+      session.amount_total, session.currency, now(), reference),
+    env.DB.prepare(`UPDATE editions SET status = 'sold', reserved_until = NULL, hold_token = NULL, ip_hash = NULL WHERE id = ?`).bind(it.edition),
+  ]));
 
-  const order = await env.DB.prepare(`SELECT * FROM orders WHERE id = ?`).bind(session.id).first();
-  if (order.gelato_order_id) return;            // already sent on an earlier delivery of this webhook
+  const { results: rows } = await env.DB.prepare(`SELECT * FROM orders WHERE session_id = ? ORDER BY rowid`).bind(session.id).all();
+  if (rows[0].gelato_order_id) return;            // already sent on an earlier delivery of this webhook
   let g;
   try {
-    g = await createGelatoOrder(order, env);
-    await env.DB.prepare(`UPDATE orders SET gelato_order_id = ?, gelato_status = ?, gelato_error = NULL WHERE id = ?`)
+    g = await createGelatoOrder(rows, env);       // one Gelato order and one parcel for the whole crate
+    await env.DB.prepare(`UPDATE orders SET gelato_order_id = ?, gelato_status = ?, gelato_error = NULL WHERE session_id = ?`)
       .bind(g.id, g.fulfillmentStatus || g.status || 'created', session.id).run();
   } catch (err) {
-    await env.DB.prepare(`UPDATE orders SET gelato_error = ? WHERE id = ?`).bind(String(err.message).slice(0, 500), session.id).run();
-    if (!order.gelato_error) await alertOwner(env, saleAlert(order, env, { error: err.message }));   // first failure only, not every retry
+    await env.DB.prepare(`UPDATE orders SET gelato_error = ? WHERE session_id = ?`).bind(String(err.message).slice(0, 500), session.id).run();
+    if (!rows[0].gelato_error) await alertOwner(env, saleAlert(rows, env, { error: err.message }));   // first failure only, not every retry
     throw err;   // a 500 makes Stripe deliver the webhook again later, which retries Gelato
   }
-  await alertOwner(env, saleAlert(order, env, { gelatoId: g.id, afterRetry: !!order.gelato_error }));
+  await alertOwner(env, saleAlert(rows, env, { gelatoId: g.id, afterRetry: !!rows[0].gelato_error }));
 }
 
 // The owner's email for a paid order: a sale, or a sale Gelato refused (which needs action).
-function saleAlert(order, env, { gelatoId, error, afterRetry }) {
-  const n = pad(order.edition), addr = JSON.parse(order.address_json || '{}');
+// rows: the order's hoodies (one row each), or a single row.
+function saleAlert(rows, env, { gelatoId, error, afterRetry }) {
+  rows = [].concat(rows);
+  const order = rows[0], addr = JSON.parse(order.address_json || '{}');
+  const n = rows.map(r => pad(r.edition)).join(', ');
   const money = order.amount_total == null ? '' : `${(order.amount_total / 100).toFixed(2)} ${String(order.currency || '').toUpperCase()}`;
   const draft = (env.GELATO_ORDER_TYPE || 'draft') === 'draft';
   const lines = [
-    `nº ${n}/100, size ${order.size}${money ? `, paid ${money}` : ''}`,
+    ...rows.map((r, i) => `nº ${of100(r.edition)}, size ${r.size}${money && !i && rows.length === 1 ? `, paid ${money}` : ''}`),
+    ...(money && rows.length > 1 ? [`Paid ${money} for ${rows.length} hoodies`] : []),
     `Order ${order.reference}`,
     `Customer: ${order.name || '-'} <${order.email || 'no email'}>`,
     `Ships to: ${[addr.city, addr.country].filter(Boolean).join(', ') || '-'}`,
@@ -271,7 +321,8 @@ function saleAlert(order, env, { gelatoId, error, afterRetry }) {
       draft ? 'Gelato orders are still DRAFTS: nothing is printed or charged until go-live.' : 'Gelato will print and ship it.');
   }
   return {
-    subject: error ? `ACTION NEEDED: SP076 nº ${n} paid, but Gelato refused it` : `SP076 sold: nº ${n} (${order.size})`,
+    subject: error ? `ACTION NEEDED: SP076 nº ${n} paid, but Gelato refused it`
+      : `SP076 sold: ${rows.map(r => `nº ${pad(r.edition)} (${r.size})`).join(', ')}`,
     text: lines.join('\n'), replyTo: order.email || null, id: `sale-${order.reference}${error ? '-err' : ''}`,
   };
 }
@@ -291,21 +342,27 @@ async function alertOwner(env, mail) {
 
 /* ------------------------------------------------------------------ Gelato */
 
-async function createGelatoOrder(order, env) {
-  const products = JSON.parse(env.GELATO_PRODUCTS || '{}'), productUid = products[order.size];
-  if (!productUid) throw new Error(`No Gelato product UID set for size ${order.size} (GELATO_PRODUCTS).`);
+// One Gelato order for a whole checkout. rows: the order's hoodies (same address and reference).
+async function createGelatoOrder(rows, env) {
+  const order = rows[0];
+  const products = JSON.parse(env.GELATO_PRODUCTS || '{}');
+  const items = [];
+  for (const r of rows) {
+    const productUid = products[r.size];
+    if (!productUid) throw new Error(`No Gelato product UID set for size ${r.size} (GELATO_PRODUCTS).`);
+    items.push({ itemReferenceId: `${order.reference}-${pad(r.edition)}`, productUid, quantity: 1, files: [
+      { type: env.GELATO_FRONT_FILE_TYPE || 'default', url: await signedFileUrl(env, `front/SP076-${pad(r.edition)}-front.png`) },
+      { type: env.GELATO_BACK_FILE_TYPE || 'back', url: await signedFileUrl(env, `back/SP076-${pad(r.edition)}-back.png`) },
+    ] });
+  }
   const addr = JSON.parse(order.address_json || '{}');
   const [firstName, ...rest] = String(order.name || '').trim().split(/\s+/);
-  const files = [
-    { type: env.GELATO_FRONT_FILE_TYPE || 'default', url: await signedFileUrl(env, `front/SP076-${pad(order.edition)}-front.png`) },
-    { type: env.GELATO_BACK_FILE_TYPE || 'back', url: await signedFileUrl(env, `back/SP076-${pad(order.edition)}-back.png`) },
-  ];
   const body = {
     orderType: env.GELATO_ORDER_TYPE || 'draft',
     orderReferenceId: order.reference,
     customerReferenceId: order.email || order.reference,
     currency: (order.currency || env.CURRENCY).toUpperCase(),
-    items: [{ itemReferenceId: `${order.reference}-1`, productUid, quantity: 1, files }],
+    items,
     shippingAddress: {
       firstName: firstName || 'Customer', lastName: rest.join(' ') || '-',
       addressLine1: addr.line1 || '', addressLine2: addr.line2 || '',
@@ -318,7 +375,7 @@ async function createGelatoOrder(order, env) {
   // (max 100 characters per value). Not a customer note: those get printed on the packing insert.
   body.metadata = [
     { key: 'print_method_request', value: 'Please print DTG on front and back. We prefer to wait over DTF.' },
-    { key: 'edition', value: `SP076 ${order.edition === TEST_EDITION ? '00/00 (test, 101)' : `${pad(order.edition)}/100`}` },
+    { key: 'edition', value: `SP076 ${rows.map(r => r.edition === TEST_EDITION ? '00/00 (test, 101)' : of100(r.edition)).join(', ')}`.slice(0, 100) },
   ];
   const res = await fetch(env.GELATO_API_URL || 'https://order.gelatoapis.com/v4/orders', {   // override only for local testing
     method: 'POST', headers: { 'X-API-KEY': env.GELATO_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -335,28 +392,31 @@ async function gelatoWebhook(request, url, env) {
   }
   const e = await request.json().catch(() => ({}));
   const ref = e.orderReferenceId, gid = e.orderId;
-  const order = await env.DB.prepare(`SELECT * FROM orders WHERE reference = ? OR gelato_order_id = ?`).bind(ref || '', gid || '').first();
+  // A crate of several hoodies is several rows sharing one reference and one Gelato order.
+  const { results: rows } = await env.DB.prepare(`SELECT * FROM orders WHERE reference = ? OR gelato_order_id = ? ORDER BY rowid`).bind(ref || '', gid || '').all();
+  const order = rows[0];
   if (!order) return new Response('unknown order');      // 200 so Gelato doesn't keep retrying
-  if (e.fulfillmentStatus) await env.DB.prepare(`UPDATE orders SET gelato_status = ? WHERE id = ?`).bind(e.fulfillmentStatus, order.id).run();
+  const ids = rows.map(r => r.id), inIds = `id IN (${ids.map(() => '?').join(',')})`;
+  if (e.fulfillmentStatus) await env.DB.prepare(`UPDATE orders SET gelato_status = ? WHERE ${inIds}`).bind(e.fulfillmentStatus, ...ids).run();
   const trackingUrl = e.trackingUrl || (e.items && e.items[0] && e.items[0].fulfillments && e.items[0].fulfillments[0] && e.items[0].fulfillments[0].trackingUrl);
   const trackingCode = e.trackingCode || (e.items && e.items[0] && e.items[0].fulfillments && e.items[0].fulfillments[0] && e.items[0].fulfillments[0].trackingCode);
   if (trackingUrl || trackingCode) {
-    await env.DB.prepare(`UPDATE orders SET tracking_url = ?, tracking_code = ? WHERE id = ?`).bind(trackingUrl || null, trackingCode || null, order.id).run();
+    await env.DB.prepare(`UPDATE orders SET tracking_url = ?, tracking_code = ? WHERE ${inIds}`).bind(trackingUrl || null, trackingCode || null, ...ids).run();
     if (!order.shipped_email_at && order.email) {
-      const sent = await sendShippedEmail(env, order, trackingUrl, trackingCode);
-      if (sent) await env.DB.prepare(`UPDATE orders SET shipped_email_at = ? WHERE id = ?`).bind(now(), order.id).run();
+      const sent = await sendShippedEmail(env, rows, trackingUrl, trackingCode);
+      if (sent) await env.DB.prepare(`UPDATE orders SET shipped_email_at = ? WHERE ${inIds}`).bind(now(), ...ids).run();
     }
   }
   return new Response('ok');
 }
 
-async function sendShippedEmail(env, order, trackingUrl, trackingCode) {
+async function sendShippedEmail(env, rows, trackingUrl, trackingCode) {
   if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return false;
-  const n = pad(order.edition);
+  const order = rows[0], many = rows.length > 1, n = rows.map(r => pad(r.edition)).join(', ');
   const text = [
-    `Your SP076 hoodie nº ${n}/100 is on its way.`, '',
+    many ? `Your SP076 hoodies nº ${rows.map(r => of100(r.edition)).join(', ')} are on their way.` : `Your SP076 hoodie nº ${of100(order.edition)} is on its way.`, '',
     trackingUrl ? `Track it here: ${trackingUrl}` : `Tracking code: ${trackingCode}`, '',
-    `Order ${order.reference}`, `This number is yours now. It won't be made again.`,
+    `Order ${order.reference}`, many ? `These numbers are yours now. They won't be made again.` : `This number is yours now. It won't be made again.`,
   ].join('\n');
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -504,7 +564,7 @@ function formEncode(obj, prefix, out = new URLSearchParams()) {
 }
 
 async function stripe(env, method, path, params) {
-  const res = await fetch(`https://api.stripe.com${path}`, {
+  const res = await fetch(`${env.STRIPE_API_URL || 'https://api.stripe.com'}${path}`, {   // override only for local testing
     method,
     headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: method === 'GET' ? undefined : formEncode(params || {}),
@@ -541,4 +601,4 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-export { shippingFor, formEncode, verifyStripeSignature, hmacHex, timingSafeEqual, parseMessage, buildNoteEmail, buildOwnerEmail, saleAlert };
+export { parseCart, sessionItems, shippingFor, formEncode, verifyStripeSignature, hmacHex, timingSafeEqual, parseMessage, buildNoteEmail, buildOwnerEmail, saleAlert };

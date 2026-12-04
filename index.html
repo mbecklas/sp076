@@ -185,6 +185,8 @@ body.loud .likefx .lword{background:var(--l2);color:var(--paper)}
 .sheet-btn{flex:none;padding:0 18px;border:2.5px solid var(--ink);border-radius:999px;font:700 14px/1.1 var(--sans);background:var(--paper)}
 .sheet-btn:hover{background:var(--ink);color:var(--paper)}
 .note-btn{position:absolute;right:calc(var(--pad) + 52px);bottom:3px;font:400 10px var(--sans);color:var(--ink);text-decoration:underline;padding:2px 0}
+.legal-btn{position:absolute;right:calc(var(--pad) + 118px);bottom:3px;font:300 10px var(--sans);color:var(--grey);text-decoration:underline;padding:2px 0}
+.terms-note a{color:inherit}
 .ask{margin-top:6px;font:400 13px/1.4 var(--sans);color:var(--ink);text-decoration:underline;text-underline-offset:2px}
 #noteForm .f-area{flex-direction:column;align-items:stretch;gap:4px}
 #noteForm .f-area label{width:auto}
@@ -385,7 +387,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
   .foot{height:72px;bottom:calc(var(--pad) + 30px)}
   .side{bottom:142px}
   .credits-btn{bottom:4px}
-  .note-btn{bottom:4px}
+  .note-btn{bottom:4px}.legal-btn{bottom:4px}
   .credit{left:var(--pad);right:auto;bottom:22px}
   .shout{font-size:min(16vh,24vw);left:50%;top:30%}
   .swoosh{width:90vw;height:45vh}
@@ -546,6 +548,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       <button class="sheet-btn" id="openSheet">all 102</button>
     </footer>
     <button class="note-btn" type="button" data-note>write to us</button>
+    <a class="legal-btn" href="/legal/terms">terms &amp; privacy</a>
     <button class="credits-btn" id="creditsBtn" aria-expanded="false" aria-controls="credit">credits</button>
     <p class="credit" id="credit" hidden>3D hoodie: <a href="https://sketchfab.com/3d-models/hoodie-2c674228f1e946b5b8f508f8f818e130" target="_blank" rel="noopener">“Hoodie” by yogaminggames</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, recoloured with prints added<span id="mapCredit"></span></p>
   </div>
@@ -636,6 +639,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
         <div class="need-note hand-ink" id="crateNote"></div>
         <button class="submit" id="crateGo" type="button"><span id="crateGoLbl">check out</span></button>
         <p class="note" id="crateHold">Each number exists once, so nothing is held while it sits in your crate. At checkout they’re yours for 30 minutes while you pay.</p>
+        <p class="note terms-note">Printed to order, so no returns for fit or change of mind. Faulty or misprinted? We replace it. <a href="/legal/terms">terms</a> · <a href="/legal/privacy">privacy</a></p>
       </div>
       <button class="ghost" id="crateKeep" type="button">keep digging</button>
     </div>

@@ -1,0 +1,19 @@
+/* The legal pages: plain printed sheets in the site's ink and paper. */
+:root{--paper:#FFFFFF;--ink:#000000;--grey:#6E6C67;--soft:#ECEBE7;--red:#D7261E;--blue:#2C4FD1;
+  --sans:'Rubik',Helvetica,Arial,sans-serif;--hand:'Reenie Beanie',cursive}
+*{box-sizing:border-box}
+html{background:var(--paper);color:var(--ink)}
+body{margin:0;font:300 16px/1.55 var(--sans)}
+main{max-width:680px;margin:0 auto;padding:28px 22px 80px}
+.back{display:inline-block;font:400 13px var(--sans);color:var(--ink);margin-bottom:34px}
+h1{font:800 64px/1 var(--sans);letter-spacing:-.04em;margin:0}
+.hand{font:400 34px/1 var(--hand);color:var(--blue);-webkit-text-stroke:1px currentColor;paint-order:stroke fill;margin:6px 0 4px;transform:rotate(-2deg);transform-origin:left}
+.upd{font-size:13px;color:var(--grey);margin:0 0 28px}
+h2{font:700 19px/1.2 var(--sans);letter-spacing:-.01em;margin:34px 0 8px;padding-top:12px;border-top:2px solid var(--ink)}
+p,ul{margin:0 0 12px}
+ul{padding-left:20px}
+li{margin-bottom:6px}
+b{font-weight:600}
+a{color:var(--ink);text-underline-offset:2px}
+a:hover{color:var(--red)}
+@media (max-width:520px){h1{font-size:48px}.hand{font-size:28px}}

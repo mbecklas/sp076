@@ -494,8 +494,8 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
     </header>
 
     <section class="info" aria-live="polite">
-      <div class="cat">catalogue <span id="catNo">SP076-042</span></div>
-      <div class="big"><span class="no">nº</span><span id="bigNum">042</span><span class="hand hand-ink" id="handNum">42/100</span></div>
+      <div class="cat">catalogue <span id="catNo">SP076-076</span></div>
+      <div class="big"><span class="no">nº</span><span id="bigNum">076</span><span class="hand hand-ink" id="handNum">76/100</span></div>
       <div class="status" id="status"></div>
       <button class="like" id="likeBtn" aria-pressed="false" title="Like this one (L, or double-tap the hoodie)">
         <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 88 C 20 68, 5 47, 11 28 C 17 10, 42 7, 50 30 C 57 7, 83 8, 89 27 C 95 47, 79 67, 50 88 Z"/></svg>
@@ -510,7 +510,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       </dl>
       <div class="blurb">
         <p>Each hoodie carries its own contour print, generated from its number. No two are the same, and when one goes, it’s gone.</p>
-        <figure><canvas id="printPrev" width="168" height="168"></canvas><figcaption id="prevCap">print 042</figcaption></figure>
+        <figure><canvas id="printPrev" width="168" height="168"></canvas><figcaption id="prevCap">print 076</figcaption></figure>
       </div>
     </section>
 
@@ -530,7 +530,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
           <button class="size" aria-pressed="false" data-size="XL">XL</button>
         </div>
         <div class="need-note hand-ink" id="needNote"></div>
-        <button class="cta" id="cta"><span id="ctaLbl">add nº 042 to crate</span></button>
+        <button class="cta" id="cta"><span id="ctaLbl">add nº 076 to crate</span></button>
         <p class="small" id="shipNote">printed to order, tracked shipping.</p>
         <button class="ask" type="button" data-note>questions? write to us</button>
       </div>
@@ -540,8 +540,8 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       <button class="step" id="prev" aria-label="Previous number">‹</button>
       <div class="ruler-box">
         <div class="ruler-head lbl"><span>pick your number</span><span><span id="leftNum2">14</span> unsold, shown as tall marks</span></div>
-        <div class="ruler" id="ruler" role="slider" aria-label="Edition number" aria-valuemin="1" aria-valuemax="212" aria-valuenow="42" tabindex="0">
-          <div class="marker" id="marker"><span id="markerNum">042</span></div>
+        <div class="ruler" id="ruler" role="slider" aria-label="Edition number" aria-valuemin="1" aria-valuemax="212" aria-valuenow="76" tabindex="0">
+          <div class="marker" id="marker"><span id="markerNum">076</span></div>
         </div>
       </div>
       <button class="step" id="next" aria-label="Next number">›</button>
@@ -703,7 +703,7 @@ const isEdition = n => EDITIONS.includes(n);
 const of100 = (txt, n) => n <= 100 ? `${txt}/100` : txt;   // nº 042/100, but nº 210 has no fraction
 const SEED_AVAILABLE = [3, 9, 17, 23, 31, 38, 42, 47, 56, 64, 71, 76, 88, 96, 210, 212]; // demo stock
 const API = (document.querySelector('meta[name="sp076-api"]').content || '').replace(/\/+$/, '');   // live shop if set
-const state = { ed: 42, size: null, zone: '', sold: new Set(), held: new Set(), view: 'front', drawerOpen: false, noteOpen: false, sheetOpen: false, crateOpen: false };
+const state = { ed: 76, size: null, zone: '', sold: new Set(), held: new Set(), view: 'front', drawerOpen: false, noteOpen: false, sheetOpen: false, crateOpen: false };
 if (!API) for (const i of EDITIONS) if (!SEED_AVAILABLE.includes(i)) state.sold.add(i);   // demo stock
 const edParam = new URLSearchParams(location.search).get('ed');
 if (edParam !== null && /^\d+$/.test(edParam)) state.ed = +edParam;   // ?ed=0 opens nº 00/00 (checked against SPECIAL below)
@@ -1230,7 +1230,7 @@ const NEW = {   // edition: drawing; each drawing is used once, every non-city n
 };
 const newArt = ed => NEW[ed] ? `art/new-${String(NEW[ed]).padStart(2, '0')}.png` : null;
 const specialFor = n => Object.keys(SPECIAL).map(Number).find(k => SPECIAL[k].checkout === n);
-if (!SPECIAL[state.ed] && !isEdition(state.ed)) state.ed = 42;
+if (!SPECIAL[state.ed] && !isEdition(state.ed)) state.ed = 76;
 const specialImgs = {};
 function artImage(ed, src) {
   let im = specialImgs[ed];

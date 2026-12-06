@@ -363,6 +363,69 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 }
 @media (prefers-reduced-motion:reduce){ .crate-btn.bump,.added.show{animation:none} }
 
+/* ---------- notebook: the story behind it ---------- */
+.book{position:relative;align-self:flex-end;display:flex;align-items:center;gap:6px;padding:4px 2px 2px;background:none;margin-right:6px}
+.book-obj{position:relative;width:58px;height:76px;transform:rotate(7deg);transition:transform .2s;perspective:340px}
+.book:hover .book-obj{transform:rotate(3deg) translateY(-3px)}
+.book:active .book-obj{transform:rotate(3deg) scale(.95)}
+.bk-back{position:absolute;inset:3px -3px -3px 3px;background:var(--ink);border-radius:2px 5px 5px 2px}
+.bk-pages{position:absolute;inset:1px 0 0 1px;background:#fff;border:2px solid var(--ink);border-radius:1px 4px 4px 1px;
+  background-image:repeating-linear-gradient(to bottom,transparent 0 7px,#bdbdbd 7px 8px)}
+.bk-note{position:absolute;left:14px;top:-9px;width:30px;height:20px;background:#fff;border:2px solid var(--ink);transform:rotate(-8deg);transition:transform .3s,opacity .2s}
+.bk-note::after{content:"";position:absolute;left:4px;right:6px;top:5px;height:2px;background:var(--ink);box-shadow:0 5px 0 var(--ink)}
+.bk-cover{position:absolute;inset:0;background:var(--ink);border-radius:2px 5px 5px 2px;transform-origin:left center;transition:transform .45s cubic-bezier(.5,0,.2,1);transform-style:preserve-3d}
+.bk-label{position:absolute;left:8px;right:12px;top:12px;padding:3px 0 2px;background:#fff;color:#000;font:800 10px/1 var(--sans);letter-spacing:-.02em;text-align:center;transform:rotate(-3deg);backface-visibility:hidden}
+.bk-label small{display:block;font:400 15px/.8 var(--hand);color:var(--blue);margin-top:1px}
+.bk-band{position:absolute;top:-2px;bottom:-2px;right:9px;width:5px;background:#fff;border-left:1.5px solid var(--ink);border-right:1.5px solid var(--ink);transition:transform .25s,opacity .2s}
+.book-tag{font-size:30px;line-height:.9;transform:rotate(-5deg);white-space:nowrap;order:-1;text-align:right}
+.book-tag::after{content:"→";display:block;font-size:26px;transform:rotate(18deg)}
+.book.open .bk-cover{transform:rotateY(-155deg)}
+.book.open .bk-band{transform:translateX(14px) rotate(14deg);opacity:0}
+.book.out .bk-note{transform:translateY(-14px) rotate(-8deg);opacity:0}
+
+.letter-ov{--lw:min(460px,calc(100vw - 32px));--ph:min(196px,calc((100vh - 120px) / 3));--rl:30px;position:fixed;inset:0;z-index:40;display:grid;place-items:center;visibility:hidden;perspective:1400px}
+.letter-ov.show{visibility:visible}
+.letter-bg{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity .35s}
+.letter-ov.show .letter-bg{opacity:1}
+.letter{position:relative;width:var(--lw);height:calc(var(--ph) * 3);transform-style:preserve-3d;
+  transition:transform .6s cubic-bezier(.55,0,.2,1);color:#000}
+.lp{position:absolute;left:0;right:0;height:var(--ph);transform-style:preserve-3d;transition:transform .42s cubic-bezier(.5,0,.25,1)}
+.lp1{top:0;transform-origin:50% 100%;z-index:3}
+.lp2{top:var(--ph);z-index:1}
+.lp3{top:calc(var(--ph) * 2);transform-origin:50% 0;z-index:2}
+.lf,.lb{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#fff;border:2.5px solid #000}
+.lp1 .lf{border-bottom:1px dashed #9a9a9a}
+.lp2 .lf{border-top:0;border-bottom:0}
+.lp3 .lf{border-top:1px dashed #9a9a9a}
+.lb{transform:rotateX(180deg);display:grid;place-items:center}
+.lp3 .lb{background:#f4f4f2}
+.letter.f-top .lp1{transform:translateZ(2px) rotateX(-180deg)}
+.letter.f-bot .lp3{transform:translateZ(1px) rotateX(180deg)}
+.lc{position:absolute;left:0;right:0;top:0;height:calc(var(--ph) * 3);padding:calc(var(--rl) * .5) 22px 0 58px;
+  background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--rl) - 1px),#d4d4d4 calc(var(--rl) - 1px) var(--rl));background-position:0 calc(var(--rl) * .5 + 3px)}
+.lc::before{content:"";position:absolute;left:44px;top:0;bottom:0;width:2px;background:var(--red)}
+.lp2 .lc{top:calc(var(--ph) * -1)}
+.lp3 .lc{top:calc(var(--ph) * -2)}
+.lc h2{font:900 40px/calc(var(--rl) * 1.5) var(--sans);letter-spacing:-.05em;margin:0}
+.lc .ld{font:300 12px/calc(var(--rl) * .5) var(--sans);color:#6E6C67;margin:0 0 var(--rl)}
+.lc p{font:400 33px/var(--rl) var(--hand);color:#2C4FD1;-webkit-text-stroke:.8px currentColor;margin:0 0 var(--rl)}
+.lc p b{color:#000;-webkit-text-stroke:1px #000;font-weight:400}
+.lc .sign{font:400 40px/1 var(--hand);color:#000;-webkit-text-stroke:1px #000;transform:rotate(-5deg);display:inline-block;margin-left:40%}
+.lb-front{font:400 38px/1 var(--hand);color:#2C4FD1;-webkit-text-stroke:.8px currentColor;transform:rotate(-4deg);text-align:center}
+.lb-front b{display:block;font:900 20px/1 var(--sans);color:#000;-webkit-text-stroke:0;letter-spacing:-.03em;margin-bottom:8px}
+.letter-close{position:absolute;left:50%;bottom:max(16px,calc(50vh - var(--ph) * 1.5 - 56px));transform:translateX(-50%) rotate(-2deg);height:42px;padding:0 20px;border:2.5px solid #000;border-radius:999px;background:#fff;color:#000;font:700 15px var(--sans);opacity:0;transition:opacity .25s}
+.letter-ov.open .letter-close{opacity:1}
+@media (max-width:860px){
+  .book{position:fixed;right:var(--pad);top:calc(var(--head) + 34px);margin:0;z-index:4}
+  .book-obj{width:46px;height:60px}.bk-label{left:4px;right:15px;top:9px;font-size:8px;letter-spacing:-.05em}.bk-band{right:6px;width:4px}.bk-label small{font-size:12px}
+  .book-tag{font-size:24px}
+  .letter-ov{--rl:26px}
+  .lc{padding:16px 14px 0 46px}.lc::before{left:34px}
+  .lc h2{font-size:32px}.lc p{font-size:28px}.lc .sign{font-size:34px}
+}
+@media (max-width:560px){ .book-tag::after{display:none} .book{top:calc(var(--head) + 22px)} }
+@media (prefers-reduced-motion:reduce){ .bk-cover,.bk-band,.bk-note,.letter,.lp,.letter-bg{transition:none!important} }
+
 /* ---------- responsive ---------- */
 @media (max-width:1180px){ .specs,.blurb,.burst{display:none} .top-mid .opt{display:none} }
 @media (max-height:800px){ .blurb{display:none} }
@@ -521,6 +584,14 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
         <button class="vbtn" data-view="logo">logo <kbd>3</kbd></button>
         <div class="drag-note hand-ink">or drag it round ↻</div>
       </nav>
+      <button class="book" id="bookBtn" type="button" aria-haspopup="dialog" aria-controls="letterOv" title="Why we made this (B)">
+        <span class="book-obj" aria-hidden="true">
+          <span class="bk-back"></span><span class="bk-pages"></span><span class="bk-note"></span>
+          <span class="bk-cover"><span class="bk-label">SP076<small>notes</small></span></span>
+          <span class="bk-band"></span>
+        </span>
+        <span class="book-tag hand-ink">why 102?</span>
+      </button>
       <div class="buy">
         <div class="price" id="price">€60<small>+ shipping</small></div>
         <div class="sizes" id="sizes" role="radiogroup" aria-label="Size">
@@ -681,6 +752,24 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
     </div>
   </aside>
 </div>
+<!-- the note in the notebook: the text is in #letterText, the panels are filled from it -->
+<div class="letter-ov" id="letterOv" role="dialog" aria-modal="true" aria-labelledby="lTitle">
+  <div class="letter-bg" id="letterBg"></div>
+  <div class="letter f-top f-bot" id="letter">
+    <div class="lp lp1"><div class="lf"><div class="lc" id="letterText">
+      <h2 id="lTitle">why 102?</h2>
+      <div class="ld">SP076 · archive 01 · 20.11.26</div>
+      <p>102 hoodies, 102 prints. <b>no repress.</b></p>
+      <p>every number gets its own drawing. when one goes, it’s gone.</p>
+      <p>25 of them are cities: the number is the phone code, the print is its metro.</p>
+      <p>made for nights at 174 bpm. press play.</p>
+      <span class="sign">SP076 ✕</span>
+    </div></div><div class="lb"><div class="lb-front"><b>SP076</b>for whoever<br>opens this</div></div></div>
+    <div class="lp lp2" aria-hidden="true"><div class="lf"></div></div>
+    <div class="lp lp3" aria-hidden="true"><div class="lf"></div><div class="lb"></div></div>
+  </div>
+  <button class="letter-close" id="letterClose" type="button">fold it back</button>
+</div>
 <div class="wipe" id="wipe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
@@ -703,7 +792,7 @@ const isEdition = n => EDITIONS.includes(n);
 const of100 = (txt, n) => n <= 100 ? `${txt}/100` : txt;   // nº 042/100, but nº 210 has no fraction
 const SEED_AVAILABLE = [3, 9, 17, 23, 31, 38, 42, 47, 56, 64, 71, 76, 88, 96, 210, 212]; // demo stock
 const API = (document.querySelector('meta[name="sp076-api"]').content || '').replace(/\/+$/, '');   // live shop if set
-const state = { ed: 76, size: null, zone: '', sold: new Set(), held: new Set(), view: 'front', drawerOpen: false, noteOpen: false, sheetOpen: false, crateOpen: false };
+const state = { ed: 76, size: null, zone: '', sold: new Set(), held: new Set(), view: 'front', drawerOpen: false, noteOpen: false, sheetOpen: false, crateOpen: false, bookOpen: false };
 if (!API) for (const i of EDITIONS) if (!SEED_AVAILABLE.includes(i)) state.sold.add(i);   // demo stock
 const edParam = new URLSearchParams(location.search).get('ed');
 if (edParam !== null && /^\d+$/.test(edParam)) state.ed = +edParam;   // ?ed=0 opens nº 00/00 (checked against SPECIAL below)
@@ -2013,6 +2102,47 @@ function openNote(o) {
   if (o) { $('#noteForm').hidden = false; $('#noteDone').hidden = true; $('#noteErr').hidden = true; setTimeout(() => $('#nMsg').focus({ preventScroll: true }), 470); }
 }
 document.querySelectorAll('[data-note]').forEach(b => b.addEventListener('click', () => openNote(true)));
+/* ---------- notebook: a note slides out and unfolds ---------- */
+const bookBtn = $('#bookBtn'), letterOv = $('#letterOv'), letter = $('#letter');
+{ const src = $('#letterText');   // panels 2 and 3 show the same note, shifted, so the folds line up
+  letter.querySelectorAll('.lp2 .lf, .lp3 .lf').forEach(f => { const c = src.cloneNode(true); c.removeAttribute('id'); c.querySelector('h2').removeAttribute('id'); f.append(c); }); }
+letterOv.inert = true;
+let bookTimers = [];
+const bookLater = (ms, fn) => bookTimers.push(setTimeout(fn, reduceMotion.matches ? 0 : ms));
+function letterFromBook() {   // transform that puts the folded note where the notebook is
+  const b = bookBtn.querySelector('.bk-pages').getBoundingClientRect(), l = letter.getBoundingClientRect();
+  const s = Math.max(.08, b.width * 1.3 / l.width);
+  return `translate(${b.left + b.width / 2 - innerWidth / 2}px, ${b.top + b.height * .35 - innerHeight / 2}px) scale(${s}) rotate(-8deg)`;
+}
+function openBook(o) {
+  if (o === state.bookOpen) return;
+  state.bookOpen = o; bookTimers.forEach(clearTimeout); bookTimers = [];
+  if (o) {
+    bookBtn.classList.add('open');
+    bookLater(280, () => {
+      letterOv.inert = false; letterOv.classList.add('show'); bookBtn.classList.add('out');
+      letter.classList.add('f-top', 'f-bot');
+      letter.style.transition = 'none'; letter.style.transform = letterFromBook(); void letter.offsetWidth;
+      letter.style.transition = ''; letter.style.transform = '';
+      bookLater(620, () => letter.classList.remove('f-top'));
+      bookLater(1020, () => { letter.classList.remove('f-bot'); letterOv.classList.add('open'); $('#letterClose').focus({ preventScroll: true }); });
+    });
+  } else {
+    letterOv.classList.remove('open');
+    letter.classList.add('f-bot');
+    bookLater(380, () => letter.classList.add('f-top'));
+    bookLater(760, () => { letter.style.transform = letterFromBook(); letterOv.classList.remove('show'); });
+    bookLater(1300, () => {
+      letterOv.inert = true; letter.style.transform = ''; bookBtn.classList.remove('out', 'open');
+      bookBtn.focus({ preventScroll: true });
+    });
+  }
+}
+bookBtn.addEventListener('click', () => openBook(true));
+$('#letterClose').addEventListener('click', () => openBook(false));
+$('#letterBg').addEventListener('click', () => openBook(false));
+letter.addEventListener('click', () => { if (letterOv.classList.contains('open')) openBook(false); });
+
 $('#closeNote').addEventListener('click', () => openNote(false));
 $('#noteBack').addEventListener('click', () => openNote(false));
 $('#noteForm').addEventListener('submit', async e => {
@@ -2112,9 +2242,10 @@ if (API) {
 
 window.addEventListener('keydown', e => {
   if (e.target.matches('input, select, textarea')) return;
-  if (e.key === 'Escape') { if (state.noteOpen) openNote(false); else if (state.drawerOpen) openDrawer(false); else if (state.crateOpen) openCrate(false); else if (state.sheetOpen) openSheet(false); else hideAdded(); return; }
-  if (state.drawerOpen || state.noteOpen || state.crateOpen) return;
+  if (e.key === 'Escape') { if (state.bookOpen) openBook(false); else if (state.noteOpen) openNote(false); else if (state.drawerOpen) openDrawer(false); else if (state.crateOpen) openCrate(false); else if (state.sheetOpen) openSheet(false); else hideAdded(); return; }
+  if (state.drawerOpen || state.noteOpen || state.crateOpen || state.bookOpen) return;
   if (e.key.toLowerCase() === 'c') { openCrate(true); return; }
+  if (e.key.toLowerCase() === 'b') { openBook(true); return; }
   if (['1', '2', '3'].includes(e.key)) { setView(['front', 'back', 'logo'][+e.key - 1]); return; }
   if (e.key === 'ArrowLeft') { e.preventDefault(); stepEdition(-1); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); stepEdition(1); }

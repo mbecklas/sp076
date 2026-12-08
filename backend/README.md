@@ -106,7 +106,25 @@ The same email setup (NOTIFY_TO) also sends you:
 - **ACTION NEEDED: ... Gelato refused it** the first time Gelato rejects a paid order, with Gelato's
   reason. Stripe keeps retrying for up to 3 days; a sale email follows if a retry succeeds.
 
+- **Thank-you email NOT sent** if Gmail refused the customer's thank-you email, with their codes so
+  you can send them by hand.
+
 Worker logs are kept in the dashboard (`[observability]`): Workers & Pages -> sp076-shop -> Logs.
+
+## Customer emails (Gmail)
+
+Cloudflare Email Routing can only write to verified addresses (yours), so customer emails go out
+through Gmail's SMTP server from `GMAIL_USER` (sp076.movement@gmail.com), logged in with a Google
+**App Password** (needs 2-step verification on that account): `npx wrangler secret put GMAIL_APP_PASSWORD`.
+Without it, no customer emails are sent. Code: `src/mail.js` (sending), `src/emails.js` (texts).
+
+- **Thank-you**, right after payment: their print, the number, size, and the **unlock code** for each
+  hoodie (`orders.unlock_code`, e.g. `m45k7qx` for nº 045: a letter, the number, four characters).
+  Sent once per order (`thanks_email_at`). The test hoodie (00/00) gets one too, with a sample code.
+- **Shipped**, when Gelato's webhook brings tracking: link and code.
+- The pictures are `https://sp076.com/mail/SP076-NNN.png`, made from the back print files by
+  `python ../tools/make-mail-images.py`. Re-run it after re-rendering prints, then `npm run deploy:site`.
+- Gmail allows about 500 emails a day. If Google blocks a login, emails fail and you get an alert.
 
 ## Testing before going live
 

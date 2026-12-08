@@ -35,9 +35,12 @@ CREATE TABLE IF NOT EXISTS orders (
   gelato_error     TEXT,
   tracking_code    TEXT,
   tracking_url     TEXT,
-  shipped_email_at INTEGER
+  shipped_email_at INTEGER,
+  unlock_code      TEXT,           -- the owner's secret code for this number (in the thank-you email)
+  thanks_email_at  INTEGER         -- when the thank-you email went out
 );
 CREATE INDEX IF NOT EXISTS orders_session ON orders (session_id);
+CREATE UNIQUE INDEX IF NOT EXISTS orders_unlock_code ON orders (unlock_code);
 
 -- All 100 numbers start free.
 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100)

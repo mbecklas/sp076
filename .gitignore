@@ -37,3 +37,6 @@ audio/
 
 # lines extracted from downloaded metro maps: licences not checked, keep out of the public repo
 subways/extracted/
+
+# email pictures, generated from prints/ by tools/make-mail-images.py
+mail/

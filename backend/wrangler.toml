@@ -38,8 +38,9 @@ GELATO_FRONT_FILE_TYPE = "default"
 GELATO_BACK_FILE_TYPE = "back"
 # Leave empty for Gelato's cheapest method, or set e.g. "normal" / "express".
 GELATO_SHIPMENT_METHOD = ""
-# Sender for shipping emails (needs RESEND_API_KEY and a verified domain at resend.com). Empty = no emails.
-EMAIL_FROM = ""
+# Customer emails (thank-you with the unlock code, shipped with tracking) go out from this Gmail account,
+# logged in with a Google App Password in the secret GMAIL_APP_PASSWORD. Without that secret, no customer emails.
+GMAIL_USER = "sp076.movement@gmail.com"
 # Notes from the "write to us" form are emailed from this address (Cloudflare Email Routing must be on
 # for sp076.com) to the secret NOTIFY_TO, which must be a verified destination address there.
 NOTIFY_FROM = "notes@sp076.com"

@@ -9,7 +9,12 @@
  *   POST /api/gelato/webhook    Gelato says shipped -> store tracking, email the customer
  *   GET  /files/...             signed, expiring links to the print files (for Gelato only)
  *   POST /api/message           a question or feedback from the site -> stored, and emailed to the owner
+ *
+ * Customer emails (thank-you with the unlock code, shipped with tracking) go out through Gmail: src/mail.js.
  */
+
+import { sendMail } from './mail.js';
+import { thanksEmail, shippedEmail, unlockCode } from './emails.js';
 
 const HOLD_SECONDS = 32 * 60;          // a number is held this long while its owner is in checkout
 const CHECKOUT_SECONDS = 31 * 60;      // Stripe's session ends before the hold does (Stripe minimum is 30 min)
@@ -210,12 +215,12 @@ async function orderStatus(url, env) {
   const id = url.searchParams.get('session_id');
   if (!id) return json({ error: 'Missing session_id.' }, 400);
   const { results } = await env.DB.prepare(
-    `SELECT edition, size, reference, created_at, gelato_status, tracking_url, amount_total, currency FROM orders
+    `SELECT edition, size, reference, created_at, gelato_status, tracking_url, amount_total, currency, unlock_code FROM orders
      WHERE session_id = ? OR id = ? ORDER BY rowid`
   ).bind(id, id).all();
   if (results.length) {
     const o = results[0];
-    return json({ status: o.tracking_url ? 'shipped' : 'paid', ...o, items: results.map(r => ({ edition: r.edition, size: r.size })) });
+    return json({ status: o.tracking_url ? 'shipped' : 'paid', ...o, items: results.map(r => ({ edition: r.edition, size: r.size, code: r.unlock_code })) });
   }
   if (/^cs_[A-Za-z0-9_]+$/.test(id)) {            // the test hoodie has no order row: ask Stripe instead
     const s = await stripe(env, 'GET', `/v1/checkout/sessions/${id}`).catch(() => null);
@@ -241,7 +246,7 @@ async function stripeWebhook(request, env, ctx) {
       if (session.payment_status !== 'paid') break;          // delayed payment methods finish below
     // falls through
     case 'checkout.session.async_payment_succeeded':
-      await recordPaidOrder(session, env);
+      await recordPaidOrder(session, env, ctx);
       break;
     case 'checkout.session.expired':
     case 'checkout.session.async_payment_failed': {
@@ -253,7 +258,7 @@ async function stripeWebhook(request, env, ctx) {
   return new Response('ok');
 }
 
-async function recordPaidOrder(session, env) {
+async function recordPaidOrder(session, env, ctx) {
   const items = sessionItems(session.metadata);
   if (!items.length) throw new Error(`Paid session ${session.id} has no hoodies in its metadata.`);
   const details = session.customer_details || {};
@@ -266,6 +271,9 @@ async function recordPaidOrder(session, env) {
     if (!testOpen(env)) throw new Error('Test hoodie paid while Gelato orders are live; not sent.');
     const g = await createGelatoOrder([{ ...items[0], reference, ...who, currency: session.currency }], env);
     console.log('Test hoodie Gelato draft', g.id, reference);
+    // the owner sees the real customer email; the code is a sample and is not stored
+    const sample = [{ ...items[0], reference, ...who, amount_total: session.amount_total, currency: session.currency, unlock_code: unlockCode(items[0].edition) }];
+    later(ctx, sendMail(env, { to: who.email, ...thanksEmail(sample, env) }));
     return;
   }
 
@@ -274,14 +282,15 @@ async function recordPaidOrder(session, env) {
   // INSERT OR IGNORE makes a repeated webhook harmless.
   await env.DB.batch(items.flatMap((it, i) => [
     env.DB.prepare(
-      `INSERT OR IGNORE INTO orders (id, session_id, edition, size, email, name, phone, address_json, amount_total, currency, created_at, reference)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT OR IGNORE INTO orders (id, session_id, edition, size, email, name, phone, address_json, amount_total, currency, created_at, reference, unlock_code)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(i ? `${session.id}:${it.edition}` : session.id, session.id, it.edition, it.size, who.email, who.name, who.phone, who.address_json,
-      session.amount_total, session.currency, now(), reference),
+      session.amount_total, session.currency, now(), reference, unlockCode(it.edition)),
     env.DB.prepare(`UPDATE editions SET status = 'sold', reserved_until = NULL, hold_token = NULL, ip_hash = NULL WHERE id = ?`).bind(it.edition),
   ]));
 
   const { results: rows } = await env.DB.prepare(`SELECT * FROM orders WHERE session_id = ? ORDER BY rowid`).bind(session.id).all();
+  later(ctx, sendThanks(env, session.id, rows));  // once per order, whatever Gelato says
   if (rows[0].gelato_order_id) return;            // already sent on an earlier delivery of this webhook
   let g;
   try {
@@ -294,6 +303,28 @@ async function recordPaidOrder(session, env) {
     throw err;   // a 500 makes Stripe deliver the webhook again later, which retries Gelato
   }
   await alertOwner(env, saleAlert(rows, env, { gelatoId: g.id, afterRetry: !!rows[0].gelato_error }));
+}
+
+// Runs work after the response when the runtime allows it (tests call without ctx).
+const later = (ctx, promise) => ctx && ctx.waitUntil ? ctx.waitUntil(promise) : promise;
+
+// The thank-you email with the design and unlock code. Claims the order first, so a repeated
+// webhook never sends it twice; if Gmail fails, the claim is undone and the owner is told.
+async function sendThanks(env, sessionId, rows) {
+  const claim = await env.DB.prepare(`UPDATE orders SET thanks_email_at = ? WHERE session_id = ? AND thanks_email_at IS NULL`)
+    .bind(now(), sessionId).run();
+  if (!claim.meta || !claim.meta.changes) return false;
+  const ok = await sendMail(env, { to: rows[0].email, ...thanksEmail(rows, env) });
+  if (!ok) {
+    await env.DB.prepare(`UPDATE orders SET thanks_email_at = NULL WHERE session_id = ?`).bind(sessionId).run();
+    await alertOwner(env, { subject: `Thank-you email NOT sent: ${rows[0].reference}`, id: `thanks-${rows[0].reference}`,
+      text: [`The customer did not get the thank-you email with the unlock code${rows.length > 1 ? 's' : ''}.`,
+        `Customer: ${rows[0].name || '-'} <${rows[0].email || 'no email'}>`,
+        ...rows.map(r => `nº ${of100(r.edition)}: code ${r.unlock_code}`), '',
+        'Check GMAIL_APP_PASSWORD (Google may have blocked the login), or send the code by hand.'].join('\n'),
+      replyTo: rows[0].email || null });
+  }
+  return ok;
 }
 
 // The owner's email for a paid order: a sale, or a sale Gelato refused (which needs action).
@@ -411,19 +442,7 @@ async function gelatoWebhook(request, url, env) {
 }
 
 async function sendShippedEmail(env, rows, trackingUrl, trackingCode) {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return false;
-  const order = rows[0], many = rows.length > 1, n = rows.map(r => pad(r.edition)).join(', ');
-  const text = [
-    many ? `Your SP076 hoodies nº ${rows.map(r => of100(r.edition)).join(', ')} are on their way.` : `Your SP076 hoodie nº ${of100(order.edition)} is on its way.`, '',
-    trackingUrl ? `Track it here: ${trackingUrl}` : `Tracking code: ${trackingCode}`, '',
-    `Order ${order.reference}`, many ? `These numbers are yours now. They won't be made again.` : `This number is yours now. It won't be made again.`,
-  ].join('\n');
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.EMAIL_FROM, to: order.email, subject: `SP076 nº ${n} has shipped`, text }),
-  });
-  if (!res.ok) console.error('Resend', res.status, await res.text());
-  return res.ok;
+  return sendMail(env, { to: rows[0].email, ...shippedEmail(rows, env, { trackingUrl, trackingCode }) });
 }
 
 /* ------------------------------------------------------------------ messages */

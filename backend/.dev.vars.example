@@ -14,5 +14,5 @@ GELATO_WEBHOOK_TOKEN=
 FILE_SIGNING_SECRET=
 # Any random string. Mixed into hashed visitor IPs.
 IP_SALT=
-# Optional, for "your hoodie shipped" emails (resend.com)
-RESEND_API_KEY=
+# Optional: customer emails through Gmail (a Google App Password for GMAIL_USER)
+GMAIL_APP_PASSWORD=

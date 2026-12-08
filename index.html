@@ -297,6 +297,9 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 .receipt .big-r{font-weight:700;font-size:15px}
 .receipt .stamp{position:absolute;right:16px;bottom:22px;font-size:30px;transform:rotate(-12deg)}
 .receipt .thanks{padding-right:120px;margin-top:14px;font-size:30px;line-height:1.05;transform:rotate(-1.5deg)}
+.receipt .codes{margin-top:4px;padding-right:110px}
+.receipt .codes small{display:block;font-size:11px;opacity:.7}
+.receipt .code{display:inline-block;margin:2px 0 6px;padding:3px 9px;border:1.5px dashed #000;font:700 16px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em}
 .ghost{margin-top:16px;width:100%;height:50px;border:2.5px solid #000;font:700 14px var(--sans)}
 .ghost:hover{background:#000;color:#fff}
 
@@ -674,6 +677,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
           <div class="r"><span>Shipping</span><span id="rShip">4.00</span></div>
           <hr>
           <div class="r big-r"><span>Total EUR</span><span id="rTotal">64.00</span></div>
+          <div class="codes" id="rCodes" hidden></div>
           <div class="stamp">sold<small id="rStamp">nº 042 / 100</small></div>
           <div class="thanks hand-ink" id="thanksMsg">Cheers. This number’s yours now.<br>It won’t be made again.</div>
         </div>
@@ -2221,6 +2225,10 @@ async function handleReturn() {
         if (o.amount_total) { $('#rShip').textContent = cents2(o.amount_total - SHOP.price * items.length); $('#rTotal').textContent = cents2(o.amount_total); }
         $('#rDate').textContent = ddmmyy(new Date(o.created_at * 1000));
         $('#thanksMsg').innerHTML = thanks(items.length, true);
+        const coded = items.filter(it => it.code);           // the owner's unlock codes (also in their email)
+        $('#rCodes').hidden = !coded.length;
+        $('#rCodes').innerHTML = coded.length ? '<hr><small>your code' + (coded.length > 1 ? 's' : '') + ', keep ' + (coded.length > 1 ? 'them' : 'it') + '. also in your email.</small>' +
+          coded.map(it => `${coded.length > 1 ? `nº ${edShort(specialFor(it.edition) ?? it.edition)} ` : ''}<span class="code">${String(it.code).replace(/[^a-z0-9]/gi, '')}</span>`).join('<br>') : '';
         await loadStock();
         return;
       }

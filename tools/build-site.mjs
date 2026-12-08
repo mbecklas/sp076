@@ -7,7 +7,7 @@
 // Content-Security-Policy. The inline script is allowed by its sha256 hash, so the policy
 // is rebuilt every time the page changes. index.html itself keeps an empty meta tag (demo mode).
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,6 +30,9 @@ for (const f of readdirSync(join(ROOT, 'art')).filter(f => f.endsWith('.png'))) 
 for (const f of readdirSync(join(ROOT, 'subways/lines')).filter(f => f.endsWith('-lines.png') && !f.startsWith('_'))) {
   cpSync(join(ROOT, 'subways/lines', f), join(DIST, 'subways/lines', f));
 }
+// Pictures for customer emails (python tools/make-mail-images.py), served at /mail/SP076-NNN.png.
+if (!existsSync(join(ROOT, 'mail'))) throw new Error('mail/ is missing: run python tools/make-mail-images.py first');
+cpSync(join(ROOT, 'mail'), join(DIST, 'mail'), { recursive: true });
 
 // Page with the API set.
 // LF only: browsers turn CRLF into LF before hashing inline scripts, so a CRLF file would fail the CSP.

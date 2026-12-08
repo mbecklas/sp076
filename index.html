@@ -383,7 +383,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 .book.open .bk-band{transform:translateX(14px) rotate(14deg);opacity:0}
 .book.out .bk-note{transform:translateY(-14px) rotate(-8deg);opacity:0}
 
-.letter-ov{--lw:min(460px,calc(100vw - 32px));--ph:min(196px,calc((100vh - 120px) / 3));--rl:30px;position:fixed;inset:0;z-index:40;display:grid;place-items:center;visibility:hidden;perspective:1400px}
+.letter-ov{--lw:min(480px,calc(100vw - 32px));--ph:min(204px,calc((100vh - 120px) / 3));--rl:30px;position:fixed;inset:0;z-index:40;display:grid;place-items:center;visibility:hidden;perspective:1400px}
 .letter-ov.show{visibility:visible}
 .letter-bg{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity .35s}
 .letter-ov.show .letter-bg{opacity:1}
@@ -397,7 +397,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 .lp1 .lf{border-bottom:1px dashed #9a9a9a}
 .lp2 .lf{border-top:0;border-bottom:0}
 .lp3 .lf{border-top:1px dashed #9a9a9a}
-.lb{transform:rotateX(180deg);display:grid;place-items:center}
+.lb{transform:rotateX(180deg);display:grid;place-items:center;pointer-events:none}
 .lp3 .lb{background:#f4f4f2}
 .letter.f-top .lp1{transform:translateZ(2px) rotateX(-180deg)}
 .letter.f-bot .lp3{transform:translateZ(1px) rotateX(180deg)}
@@ -406,11 +406,13 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 .lc::before{content:"";position:absolute;left:44px;top:0;bottom:0;width:2px;background:var(--red)}
 .lp2 .lc{top:calc(var(--ph) * -1)}
 .lp3 .lc{top:calc(var(--ph) * -2)}
-.lc h2{font:900 40px/calc(var(--rl) * 1.5) var(--sans);letter-spacing:-.05em;margin:0}
+.lc h2{font:900 34px/calc(var(--rl) * 1.5) var(--sans);letter-spacing:-.05em;margin:0}
 .lc .ld{font:300 12px/calc(var(--rl) * .5) var(--sans);color:#6E6C67;margin:0 0 var(--rl)}
-.lc p{font:400 33px/var(--rl) var(--hand);color:#2C4FD1;-webkit-text-stroke:.8px currentColor;margin:0 0 var(--rl)}
+.lc p{font:400 29px/var(--rl) var(--hand);color:#2C4FD1;-webkit-text-stroke:.8px currentColor;margin:0 0 calc(var(--rl) * .5)}
+.lc .lnk{font:inherit;color:inherit;-webkit-text-stroke:inherit;background:none;padding:0;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;cursor:pointer}
+.lc .lnk:hover{color:var(--red)}
 .lc p b{color:#000;-webkit-text-stroke:1px #000;font-weight:400}
-.lc .sign{font:400 40px/1 var(--hand);color:#000;-webkit-text-stroke:1px #000;transform:rotate(-5deg);display:inline-block;margin-left:40%}
+.lc .sign{font:400 36px/1 var(--hand);color:#000;-webkit-text-stroke:1px #000;transform:rotate(-5deg);display:inline-block;margin-left:40%}
 .lb-front{font:400 38px/1 var(--hand);color:#2C4FD1;-webkit-text-stroke:.8px currentColor;transform:rotate(-4deg);text-align:center}
 .lb-front b{display:block;font:900 20px/1 var(--sans);color:#000;-webkit-text-stroke:0;letter-spacing:-.03em;margin-bottom:8px}
 .letter-close{position:absolute;left:50%;bottom:max(16px,calc(50vh - var(--ph) * 1.5 - 56px));transform:translateX(-50%) rotate(-2deg);height:42px;padding:0 20px;border:2.5px solid #000;border-radius:999px;background:#fff;color:#000;font:700 15px var(--sans);opacity:0;transition:opacity .25s}
@@ -419,9 +421,9 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
   .book{position:fixed;right:var(--pad);top:calc(var(--head) + 34px);margin:0;z-index:4}
   .book-obj{width:46px;height:60px}.bk-label{left:4px;right:15px;top:9px;font-size:8px;letter-spacing:-.05em}.bk-band{right:6px;width:4px}.bk-label small{font-size:12px}
   .book-tag{font-size:24px}
-  .letter-ov{--rl:26px}
+  .letter-ov{--rl:24px;--ph:min(190px,calc((100vh - 150px) / 3))}
   .lc{padding:16px 14px 0 46px}.lc::before{left:34px}
-  .lc h2{font-size:32px}.lc p{font-size:28px}.lc .sign{font-size:34px}
+  .lc h2{font-size:27px}.lc p{font-size:24px}.lc .sign{font-size:30px}
 }
 @media (max-width:560px){ .book-tag::after{display:none} .book{top:calc(var(--head) + 22px)} }
 @media (prefers-reduced-motion:reduce){ .bk-cover,.bk-band,.bk-note,.letter,.lp,.letter-bg{transition:none!important} }
@@ -584,13 +586,13 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
         <button class="vbtn" data-view="logo">logo <kbd>3</kbd></button>
         <div class="drag-note hand-ink">or drag it round ↻</div>
       </nav>
-      <button class="book" id="bookBtn" type="button" aria-haspopup="dialog" aria-controls="letterOv" title="Why we made this (B)">
+      <button class="book" id="bookBtn" type="button" aria-haspopup="dialog" aria-controls="letterOv" title="A note from us (B)">
         <span class="book-obj" aria-hidden="true">
           <span class="bk-back"></span><span class="bk-pages"></span><span class="bk-note"></span>
           <span class="bk-cover"><span class="bk-label">SP076<small>notes</small></span></span>
           <span class="bk-band"></span>
         </span>
-        <span class="book-tag hand-ink">why 102?</span>
+        <span class="book-tag hand-ink">read me</span>
       </button>
       <div class="buy">
         <div class="price" id="price">€60<small>+ shipping</small></div>
@@ -757,12 +759,11 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
   <div class="letter-bg" id="letterBg"></div>
   <div class="letter f-top f-bot" id="letter">
     <div class="lp lp1"><div class="lf"><div class="lc" id="letterText">
-      <h2 id="lTitle">why 102?</h2>
-      <div class="ld">SP076 · archive 01 · 20.11.26</div>
-      <p>102 hoodies, 102 prints. <b>no repress.</b></p>
-      <p>every number gets its own drawing. when one goes, it’s gone.</p>
-      <p>25 of them are cities: the number is the phone code, the print is its metro.</p>
-      <p>made for nights at 174 bpm. press play.</p>
+      <h2 id="lTitle">hey, nice to meet you.</h2>
+      <div class="ld">SP076 · archive 01</div>
+      <p>the idea of this brand is having something unique to call yours. in a world where people lost their identity and opinions to generic media influence (reels, mostly), we aim to give you a unique experience.</p>
+      <p>explore our website and <button type="button" class="lnk" data-fb>send us some feedback</button>. we’re glad to hear it, and we want to improve based on it.</p>
+      <p><b>oh!</b> don’t forget: if you like any of our designs, you can call it yours by pressing that big red button 🙏</p>
       <span class="sign">SP076 ✕</span>
     </div></div><div class="lb"><div class="lb-front"><b>SP076</b>for whoever<br>opens this</div></div></div>
     <div class="lp lp2" aria-hidden="true"><div class="lf"></div></div>
@@ -2105,7 +2106,7 @@ document.querySelectorAll('[data-note]').forEach(b => b.addEventListener('click'
 /* ---------- notebook: a note slides out and unfolds ---------- */
 const bookBtn = $('#bookBtn'), letterOv = $('#letterOv'), letter = $('#letter');
 { const src = $('#letterText');   // panels 2 and 3 show the same note, shifted, so the folds line up
-  letter.querySelectorAll('.lp2 .lf, .lp3 .lf').forEach(f => { const c = src.cloneNode(true); c.removeAttribute('id'); c.querySelector('h2').removeAttribute('id'); f.append(c); }); }
+  letter.querySelectorAll('.lp2 .lf, .lp3 .lf').forEach(f => { const c = src.cloneNode(true); c.removeAttribute('id'); c.querySelector('h2').removeAttribute('id'); c.querySelectorAll('button').forEach(b => b.tabIndex = -1); f.append(c); }); }
 letterOv.inert = true;
 let bookTimers = [];
 const bookLater = (ms, fn) => bookTimers.push(setTimeout(fn, reduceMotion.matches ? 0 : ms));
@@ -2141,7 +2142,11 @@ function openBook(o) {
 bookBtn.addEventListener('click', () => openBook(true));
 $('#letterClose').addEventListener('click', () => openBook(false));
 $('#letterBg').addEventListener('click', () => openBook(false));
-letter.addEventListener('click', () => { if (letterOv.classList.contains('open')) openBook(false); });
+letter.addEventListener('click', e => {
+  if (!letterOv.classList.contains('open')) return;
+  openBook(false);
+  if (e.target.closest('[data-fb]')) setTimeout(() => { $('#noteForm [value="feedback"]').checked = true; openNote(true); }, reduceMotion.matches ? 0 : 1350);
+});
 
 $('#closeNote').addEventListener('click', () => openNote(false));
 $('#noteBack').addEventListener('click', () => openNote(false));

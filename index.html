@@ -347,6 +347,10 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 .ci.gone canvas,.ci.gone .csz{opacity:.35}
 .ci.gone .num{text-decoration:line-through;text-decoration-color:#D7261E;text-decoration-thickness:4px}
 .ci .gone-note{margin-top:6px;font:400 25px/1 var(--hand);color:#D7261E;-webkit-text-stroke:.8px currentColor;transform:rotate(-2deg);transform-origin:left}
+/* bought by this visitor: stays in the crate as "acquired" until the crate is closed */
+.ci.got .csz{display:none}
+.ci .got-note{margin-top:6px;font:400 25px/1 var(--hand);color:var(--blue);-webkit-text-stroke:.8px currentColor;transform:rotate(-2deg);transform-origin:left}
+.ci .got-note small{display:block;font:400 12px/1.4 var(--sans);-webkit-text-stroke:0;color:#000;transform:rotate(2deg);margin-top:4px}
 .crate-empty{padding:46px 0 8px;text-align:center}
 .crate-empty p{font-size:46px;line-height:.95;transform:rotate(-3deg)}
 .crate-foot{margin-top:22px}
@@ -1889,11 +1893,11 @@ function renderUI(stampAnim) {
     : state.held.has(ed) && !state.sold.has(ed)
     ? `<span class="avail held">On hold: someone is checking out. Free again within 30 min if they don't buy.</span>`
     : s
-    ? `<span class="stamp${stampAnim ? ' stamp-in' : ''}">sold<small>nº ${ed > 100 ? p : `${p} / 100`}</small></span>`
+    ? `<span class="stamp${stampAnim ? ' stamp-in' : ''}">${isMine(ed) ? 'yours' : 'sold'}<small>nº ${ed > 100 ? p : `${p} / 100`}</small></span>`
     : `<span class="avail">Available. Only one exists.</span>`;
   const cta = $('#cta'), mine = inCrate(ed) && !s; cta.classList.toggle('disabled', s); cta.classList.toggle('in', mine); cta.setAttribute('aria-disabled', s);
   $('#ctaLbl').textContent = mine ? `in your crate ✓  view it`
-    : sp ? (s ? `nº ${p}/${p} is not for sale` : `add test piece ${p}/${p}`) : state.held.has(ed) && !state.sold.has(ed) ? `nº ${p} is on hold` : s ? `nº ${p} is sold` : `add nº ${p} to crate`;
+    : sp ? (s ? `nº ${p}/${p} is not for sale` : `add test piece ${p}/${p}`) : state.held.has(ed) && !state.sold.has(ed) ? `nº ${p} is on hold` : s ? (isMine(ed) ? `nº ${p} is yours ✓` : `nº ${p} is sold`) : `add nº ${p} to crate`;
   ['#stockNum', '#leftNum2', '#leftNum3'].forEach(id => $(id).textContent = remaining());
   [...ruler.querySelectorAll('.tk')].forEach(t => t.classList.toggle('sold', isSold(+t.dataset.n)));
   placeMarker();
@@ -1947,6 +1951,35 @@ const edShort = n => SPECIAL[n] ? SPECIAL[n].label : pad(n);
 const checkoutNo = n => SPECIAL[n] ? SPECIAL[n].checkout : n;
 const liveCrate = () => crate.filter(it => !unavailable(it.ed));
 
+// Numbers this browser bought (sp076-mine), and the Stripe checkout it went to (sp076-pending), so a page
+// that comes back without Stripe's return link (back button, another tab) still knows they're yours.
+const MINE_KEY = 'sp076-mine', PENDING_KEY = 'sp076-pending';
+const readLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const writeLS = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let mine = new Set([].concat(readLS(MINE_KEY, [])).filter(Number.isInteger));
+const isMine = n => mine.has(n) && state.sold.has(n);
+function markMine(eds) {
+  eds.filter(e => !SPECIAL[e]).forEach(e => { mine.add(e); state.sold.add(e); }); writeLS(MINE_KEY, [...mine]);
+  crate = crate.filter(c => !SPECIAL[c.ed] || !eds.includes(c.ed)); saveCrate();   // the test piece can be bought again, so it just leaves
+}
+// bought numbers show as "acquired" in the crate until it's closed, then leave it
+const pruneMine = () => { const n = crate.length; crate = crate.filter(c => !isMine(c.ed)); if (crate.length !== n) { saveCrate(); renderCrate(); renderUI(false); } };
+const pendingEds = () => { const p = readLS(PENDING_KEY, null); return p && Array.isArray(p.eds) ? p.eds : []; };
+let pendingBusy = false;
+async function checkPending() {
+  const p = readLS(PENDING_KEY, null);
+  if (!API || !p || !p.sid || pendingBusy) return;
+  pendingBusy = true;
+  try {
+    const o = await api(`/api/order?session_id=${encodeURIComponent(p.sid)}`);
+    if (o.status === 'paid' || o.status === 'shipped') {
+      writeLS(PENDING_KEY, null); markMine(p.eds || []); $('#crateNote').textContent = '';
+      if (state.crateOpen || crate.some(c => isMine(c.ed))) openCrate(true);
+      renderCrate(); renderUI(false);
+    } else if (Date.now() - (p.at || 0) > 40 * 60 * 1000) { writeLS(PENDING_KEY, null); renderCrate(); }   // checkout expired unpaid
+  } catch {} finally { pendingBusy = false; }
+}
+
 // shipping zone, ticked by the buyer in the crate: "eu" (EU + UK) or "world" (other). Amounts come from SHOP.
 const money = c => `€${(c / 100).toFixed(c % 100 ? 2 : 0)}`, cents2 = c => (c / 100).toFixed(2);
 const shipCents = z => z === 'world' ? SHOP.shipWorld : SHOP.shipEU;
@@ -1970,15 +2003,19 @@ function renderCrate() {
   const list = $('#crateList'); list.innerHTML = '';
   let loading = false;
   for (const it of crate) {
-    const city = CITY[it.ed], gone = unavailable(it.ed), held = state.held.has(it.ed) && !state.sold.has(it.ed);
+    const city = CITY[it.ed], got = isMine(it.ed), held = state.held.has(it.ed) && !state.sold.has(it.ed);
+    const checking = !got && unavailable(it.ed) && pendingEds().includes(it.ed);   // our own checkout, result not in yet
+    const gone = unavailable(it.ed) && !got && !checking;
     const tag = SPECIAL[it.ed] ? 'test' : city ? city.code : it.ed > 100 ? '' : '/100';
-    const li = document.createElement('li'); li.className = `ci${gone ? ' gone' : ''}`; li.dataset.ed = it.ed;
+    const li = document.createElement('li'); li.className = `ci${gone ? ' gone' : ''}${got ? ' got' : ''}`; li.dataset.ed = it.ed;
     li.innerHTML = `<canvas width="152" height="152" title="Look at nº ${edShort(it.ed)}"></canvas>
       <div><div class="cat2">SP076-${edShort(it.ed)}${city ? `, ${city.name} edition` : SPECIAL[it.ed] ? ', test piece' : ''}</div>
         <div class="num" title="Look at nº ${edShort(it.ed)}">nº ${edShort(it.ed)}${tag ? `<span class="hand-ink">${tag}</span>` : ''}</div>
         <div class="csz" role="group" aria-label="Size for nº ${edShort(it.ed)}">${SIZES.map(z => `<button type="button" data-size="${z}" aria-pressed="${z === it.size}">${z}</button>`).join('')}</div>
-        ${gone ? `<div class="gone-note">${held ? 'someone’s checking it out right now' : 'gone, someone got it first'}</div>` : ''}</div>
-      <div class="cp"><span>${gone ? '' : money(SHOP.price)}</span><button class="out" type="button" data-out aria-label="Take nº ${edShort(it.ed)} out of the crate">take out</button></div>`;
+        ${got ? `<div class="got-note">acquired ✓ it’s yours<small>your code and receipt are in your email.</small></div>`
+          : checking ? `<div class="got-note">checking your payment…</div>`
+          : gone ? `<div class="gone-note">${held ? 'someone’s checking it out right now' : 'gone, someone got it first'}</div>` : ''}</div>
+      <div class="cp"><span>${gone || got ? '' : money(SHOP.price)}</span><button class="out" type="button" data-out aria-label="Take nº ${edShort(it.ed)} out of the crate">take out</button></div>`;
     list.appendChild(li);
     if (!drawPrintThumb(li.querySelector('canvas').getContext('2d'), 152, it.ed)) loading = true;
   }
@@ -1990,7 +2027,7 @@ function renderCrate() {
   $('#crateGo').disabled = !k || crateBusy || mixed;
   if (!crateBusy) $('#crateGoLbl').textContent = !k ? 'nothing left to check out' : `check out${k > 1 ? ` ${k} hoodies` : ''}, ${money(total)}`;
   if (mixed) $('#crateNote').textContent = 'the test piece checks out on its own';
-  else if (k && k < n && !$('#crateNote').textContent) $('#crateNote').textContent = 'the crossed-out ones stay behind';
+  else if (k && crate.some(it => unavailable(it.ed) && !isMine(it.ed) && !pendingEds().includes(it.ed)) && !$('#crateNote').textContent) $('#crateNote').textContent = 'the crossed-out ones stay behind';
 }
 $('#crateList').addEventListener('click', e => {
   const li = e.target.closest('.ci'); if (!li) return;
@@ -2005,7 +2042,7 @@ window.addEventListener('storage', e => { if (e.key === CRATE_KEY) { crate = loa
 const crateDrawer = $('#crateDrawer'), scrim = $('#scrim');
 const syncScrim = () => scrim.classList.toggle('open', state.drawerOpen || state.noteOpen || state.crateOpen);
 function openCrate(o) {
-  state.crateOpen = o; if (o) { hideAdded(); renderCrate(); } else if (!crateBusy) $('#crateNote').textContent = '';
+  state.crateOpen = o; if (o) { hideAdded(); renderCrate(); } else { pruneMine(); if (!crateBusy) $('#crateNote').textContent = ''; }
   crateDrawer.classList.toggle('open', o); syncScrim();
   if (o) setTimeout(() => $('#closeCrate').focus({ preventScroll: true }), 470);
 }
@@ -2063,6 +2100,8 @@ $('#crateGo').addEventListener('click', async () => {
   crateBusy = true; $('#crateGo').disabled = true; $('#crateGoLbl').textContent = 'opening checkout…';
   try {
     const { url } = await api('/api/checkout', { items: live.map(it => ({ edition: checkoutNo(it.ed), size: it.size })), zone: state.zone });
+    const sid = (String(url).match(/cs_(?:test|live)_[A-Za-z0-9]+/) || [])[0];
+    if (sid) writeLS(PENDING_KEY, { sid, eds: live.map(it => it.ed), at: Date.now() });   // see checkPending
     location.href = url;                                   // Stripe's payment page
   } catch (err) {
     crateBusy = false; $('#crateNote').textContent = err.message;
@@ -2193,8 +2232,14 @@ async function loadStock() {
     state.sold = new Set(d.sold); state.held = new Set(d.held);
     if (d.pricing && d.pricing.price) SHOP = d.pricing;
     renderShip(); renderUI(false); redrawGarment();
+    checkPending();
   } catch (err) { console.warn('Stock not loaded:', err.message); }
 }
+// Back button from Stripe restores the old page from memory: unstick "opening checkout…" and look again.
+window.addEventListener('pageshow', e => {
+  if (!e.persisted || !API) return;
+  crateBusy = false; renderCrate(); loadStock();
+});
 // Back from Stripe: ?order=paid&session_id=… or ?order=cancelled&hold=…
 async function handleReturn() {
   const q = new URLSearchParams(location.search), kind = q.get('order');
@@ -2202,6 +2247,7 @@ async function handleReturn() {
   history.replaceState(null, '', location.pathname);
   if (kind === 'cancelled') {
     const ed = Number(q.get('edition'));
+    writeLS(PENDING_KEY, null);
     try { await api('/api/release', { hold: q.get('hold') }); } catch (err) { console.warn(err.message); }
     if (ed) state.ed = specialFor(ed) ?? ed;
     syncEdParam();
@@ -2218,6 +2264,7 @@ async function handleReturn() {
       if (o.status !== 'pending') {
         const items = o.items || [{ edition: o.edition, size: o.size }];
         orderItems = items.map(it => ({ ed: specialFor(it.edition) ?? it.edition, size: it.size }));
+        markMine(orderItems.map(it => it.ed));
         crate = crate.filter(c => !orderItems.some(it => it.ed === c.ed)); saveCrate();   // paid: out of the crate
         state.ed = orderItems[0].ed; syncEdParam();
         renderOrderLines();
@@ -2239,6 +2286,7 @@ async function handleReturn() {
 }
 if (API) {
   $('.note').textContent = 'You pay on Stripe’s secure page. The number is held for you for 30 minutes while you check out.';
+  if (new URLSearchParams(location.search).get('order') === 'paid') writeLS(PENDING_KEY, null);   // handleReturn shows the receipt
   loadStock().then(handleReturn);
   setInterval(loadStock, 60000);
 }

@@ -371,17 +371,10 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 .bk-back{position:absolute;inset:3px -3px -3px 3px;background:var(--ink);border-radius:2px 5px 5px 2px}
 .bk-pages{position:absolute;inset:1px 0 0 1px;background:#fff;border:2px solid var(--ink);border-radius:1px 4px 4px 1px;
   background-image:repeating-linear-gradient(to bottom,transparent 0 7px,#bdbdbd 7px 8px)}
-.bk-note{position:absolute;left:14px;top:-9px;width:30px;height:20px;background:#fff;border:2px solid var(--ink);transform:rotate(-8deg);transition:transform .3s,opacity .2s}
-.bk-note::after{content:"";position:absolute;left:4px;right:6px;top:5px;height:2px;background:var(--ink);box-shadow:0 5px 0 var(--ink)}
 .bk-cover{position:absolute;inset:0;background:var(--ink);border-radius:2px 5px 5px 2px;transform-origin:left center;transition:transform .45s cubic-bezier(.5,0,.2,1);transform-style:preserve-3d}
-.bk-label{position:absolute;left:8px;right:12px;top:12px;padding:3px 0 2px;background:#fff;color:#000;font:800 10px/1 var(--sans);letter-spacing:-.02em;text-align:center;transform:rotate(-3deg);backface-visibility:hidden}
+.bk-label{position:absolute;left:8px;right:8px;top:12px;padding:3px 0 2px;background:#fff;color:#000;font:800 10px/1 var(--sans);letter-spacing:-.02em;text-align:center;transform:rotate(-3deg);backface-visibility:hidden}
 .bk-label small{display:block;font:400 15px/.8 var(--hand);color:var(--blue);margin-top:1px}
-.bk-band{position:absolute;top:-2px;bottom:-2px;right:9px;width:5px;background:#fff;border-left:1.5px solid var(--ink);border-right:1.5px solid var(--ink);transition:transform .25s,opacity .2s}
-.book-tag{font-size:30px;line-height:.9;transform:rotate(-5deg);white-space:nowrap;order:-1;text-align:right}
-.book-tag::after{content:"→";display:block;font-size:26px;transform:rotate(18deg)}
 .book.open .bk-cover{transform:rotateY(-155deg)}
-.book.open .bk-band{transform:translateX(14px) rotate(14deg);opacity:0}
-.book.out .bk-note{transform:translateY(-14px) rotate(-8deg);opacity:0}
 
 .letter-ov{--lw:min(480px,calc(100vw - 32px));--ph:min(204px,calc((100vh - 120px) / 3));--rl:30px;position:fixed;inset:0;z-index:40;display:grid;place-items:center;visibility:hidden;perspective:1400px}
 .letter-ov.show{visibility:visible}
@@ -419,14 +412,13 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 .letter-ov.open .letter-close{opacity:1}
 @media (max-width:860px){
   .book{position:fixed;right:var(--pad);top:calc(var(--head) + 34px);margin:0;z-index:4}
-  .book-obj{width:46px;height:60px}.bk-label{left:4px;right:15px;top:9px;font-size:8px;letter-spacing:-.05em}.bk-band{right:6px;width:4px}.bk-label small{font-size:12px}
-  .book-tag{font-size:24px}
+  .book-obj{width:46px;height:60px}.bk-label{left:5px;right:5px;top:9px;font-size:8px;letter-spacing:-.05em}.bk-label small{font-size:12px}
   .letter-ov{--rl:24px;--ph:min(190px,calc((100vh - 150px) / 3))}
   .lc{padding:16px 14px 0 46px}.lc::before{left:34px}
   .lc h2{font-size:27px}.lc p{font-size:24px}.lc .sign{font-size:30px}
 }
-@media (max-width:560px){ .book-tag::after{display:none} .book{top:calc(var(--head) + 22px)} }
-@media (prefers-reduced-motion:reduce){ .bk-cover,.bk-band,.bk-note,.letter,.lp,.letter-bg{transition:none!important} }
+@media (max-width:560px){ .book{top:calc(var(--head) + 22px)} }
+@media (prefers-reduced-motion:reduce){ .bk-cover,.letter,.lp,.letter-bg{transition:none!important} }
 
 /* ---------- responsive ---------- */
 @media (max-width:1180px){ .specs,.blurb,.burst{display:none} .top-mid .opt{display:none} }
@@ -586,13 +578,11 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
         <button class="vbtn" data-view="logo">logo <kbd>3</kbd></button>
         <div class="drag-note hand-ink">or drag it round ↻</div>
       </nav>
-      <button class="book" id="bookBtn" type="button" aria-haspopup="dialog" aria-controls="letterOv" title="A note from us (B)">
+      <button class="book" id="bookBtn" type="button" aria-haspopup="dialog" aria-controls="letterOv" aria-label="A note from us" title="A note from us (B)">
         <span class="book-obj" aria-hidden="true">
-          <span class="bk-back"></span><span class="bk-pages"></span><span class="bk-note"></span>
+          <span class="bk-back"></span><span class="bk-pages"></span>
           <span class="bk-cover"><span class="bk-label">SP076<small>notes</small></span></span>
-          <span class="bk-band"></span>
         </span>
-        <span class="book-tag hand-ink">read me</span>
       </button>
       <div class="buy">
         <div class="price" id="price">€60<small>+ shipping</small></div>
@@ -2121,7 +2111,7 @@ function openBook(o) {
   if (o) {
     bookBtn.classList.add('open');
     bookLater(280, () => {
-      letterOv.inert = false; letterOv.classList.add('show'); bookBtn.classList.add('out');
+      letterOv.inert = false; letterOv.classList.add('show'); 
       letter.classList.add('f-top', 'f-bot');
       letter.style.transition = 'none'; letter.style.transform = letterFromBook(); void letter.offsetWidth;
       letter.style.transition = ''; letter.style.transform = '';
@@ -2134,7 +2124,7 @@ function openBook(o) {
     bookLater(380, () => letter.classList.add('f-top'));
     bookLater(760, () => { letter.style.transform = letterFromBook(); letterOv.classList.remove('show'); });
     bookLater(1300, () => {
-      letterOv.inert = true; letter.style.transform = ''; bookBtn.classList.remove('out', 'open');
+      letterOv.inert = true; letter.style.transform = ''; bookBtn.classList.remove('open');
       bookBtn.focus({ preventScroll: true });
     });
   }

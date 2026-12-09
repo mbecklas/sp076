@@ -1381,29 +1381,28 @@ function drawBackPrint(ed) {
   drawBackArt(ctx, ed, cityImage(ed), false);
   backPrint.t.needsUpdate = true;
 }
-// Production print file for one edition: a transparent PNG canvas `px` wide.
-// Used by tools/render-prints.html; waits for fonts and the city map first.
-// layout (front only): { areaCm, blockCm, x0Cm, y0Cm } places the chest block inside a full
-// front print area, so Gelato prints it small on the left chest instead of stretching it.
-async function renderPrintFile(ed, side, px, layout) {
+// Production print file for one edition: a transparent PNG exactly the size of Gelato's print area,
+// so Gelato prints it 1:1 instead of resizing and re-centring it. Used by tools/render-prints.html.
+// layout = { dpi, wCm, hCm, artWCm, cxCm, cyCm }: the artwork's box (see PRINT_BOX) is drawn artWCm wide,
+// centred on (cxCm, cyCm) measured from the area's top-left corner as you look at the garment.
+// Waits for fonts and the drawing first.
+const PRINT_BOX = {   // the box each kind of artwork is fitted into, in design units: width and centre
+  front: { special: [320, 256, 190], new: [320, 256, 190], city: [360, 256, 185], contour: [300, 256, 190] },
+  back:  { special: [760, 512, 440], new: [700, 512, 440], city: [800, 512, 430], contour: [720, 512, 440] },
+};
+async function renderPrintFile(ed, side, layout) {
   await Promise.all(['400 86px "Reenie Beanie"', '500 24px Rubik'].map(f => document.fonts.load(f)));
   let cim = null;
   if (SPECIAL[ed] || NEW[ed] || CITY[ed]) {
     cim = new Image(); cim.src = SPECIAL[ed] ? SPECIAL[ed].art : NEW[ed] ? newArt(ed) : `subways/lines/${CITY[ed].file}-lines.png`;
     await cim.decode();
   }
-  const design = side === 'back' ? 1024 : 512, c = document.createElement('canvas');
-  c.width = c.height = px;
+  const perCm = layout.dpi / 2.54, c = document.createElement('canvas');
+  c.width = Math.round(layout.wCm * perCm); c.height = Math.round(layout.hCm * perCm);
   const ctx = c.getContext('2d');
-  if (side === 'front' && layout) {
-    const perCm = px / layout.areaCm;
-    ctx.translate(layout.x0Cm * perCm, layout.y0Cm * perCm);
-    ctx.scale(layout.blockCm * perCm / design, layout.blockCm * perCm / design);
-  } else {
-    ctx.scale(px / design, px / design);
-    // back layout { scale, dy }: enlarge the design around its centre line, dy shifts it up/down (design units)
-    if (side === 'back' && layout) { ctx.translate(design / 2 * (1 - layout.scale), layout.dy || 0); ctx.scale(layout.scale, layout.scale); }
-  }
+  const [bw, bx, by] = PRINT_BOX[side][SPECIAL[ed] ? 'special' : NEW[ed] ? 'new' : CITY[ed] ? 'city' : 'contour'];
+  const k = layout.artWCm * perCm / bw;   // pixels per design unit
+  ctx.translate(layout.cxCm * perCm, layout.cyCm * perCm); ctx.scale(k, k); ctx.translate(-bx, -by);
   (side === 'back' ? drawBackArt : drawChestArt)(ctx, ed, cim, true);
   return c;
 }
@@ -1428,7 +1427,10 @@ function redrawGarment() { drawChestPrint(state.ed); drawBackPrint(state.ed); dr
    fitted model (scene units, 0,0 = middle of the hoodie, +x = wearer's left),
    lift moves the whole model up/down, turn rotates it to face the camera.
    ========================================================= */
-const MODEL = { url: 'models/hoodie.glb', height: 3.6, width: 4.4, lift: -0.2, turn: 0, chest: [0.3, 0.2], back: [0, -0.12], chestSize: 0.5, backSize: 1.45 };
+// True to size: the model's body is about 1.42 units wide, about 57 cm of real hoodie (0.025 units per cm).
+// chestSize covers the 512 chest square (drawing box 320 wide = 10.5 cm), backSize the 1024 back square
+// (drawing box 700 wide = 27 cm), and the chest sits 9.45 cm left of centre, as in the print files.
+const MODEL = { url: 'models/hoodie.glb', height: 3.6, width: 4.4, lift: -0.2, turn: 0, chest: [0.236, 0.21], back: [0, -0.087], chestSize: 0.42, backSize: 0.98 };
 let modelLoaded = false;
 function hideLoadingNote() { const n = document.getElementById('loadingNote'); if (n) { n.classList.add('gone'); setTimeout(() => n.remove(), 500); } }
 function showDrawnHoodie() { hoodie.children.forEach(ch => { ch.visible = true; }); hideLoadingNote(); }

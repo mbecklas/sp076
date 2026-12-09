@@ -11,24 +11,27 @@
 </head>
 <body>
 <h1>SP076 print files</h1>
-<p>Renders the production PNGs for all 100 editions with the same drawing code as the shop page and
+<p>Renders the production PNGs for every edition (30.5 x 40.6 cm, Gelato's print area) with the same drawing code as the shop page and
 sends them to <code>tools/save_prints.py</code>, which writes them into <code>prints/</code>.
 Start that script first, then open this page through the local preview server.</p>
 <p id="status">Loading the shop page…</p>
 <div id="log"></div>
 <iframe id="shop" src="../index.html" title="shop page used for drawing"></iframe>
 <script>
-// Physical sizes at 300 dpi. Change here and re-run if Gelato's print area needs something else.
-const DPI = 300;
-// The front file covers the whole front print area (same 30 cm square as the back) with the chest
-// art in the wearer's left corner. A small file on its own gets stretched by Gelato to fill the front.
-// x0/y0 = top-left of the 12 cm chest block in the area. Art centre is 7.5 cm to the wearer's left of
-// the centre line, 1.5 cm below the top: at 9.5 cm Gelato's preview cut the outer edge off (nº 076).
-// Back: the design is drawn 10% larger than on the site (contour about 23 cm wide); 18% looked too big on nº 042.
+// Gelato's print area for the AS Colour 5161 hoodie is 30.5 x 40.6 cm (12 x 16 in), front and back,
+// as its design editor shows. The files are exactly that size, so Gelato prints them 1:1.
+// x is measured from the area's left edge as you look at the garment, y from its top edge.
+// Front: left chest (the wearer's left = right side of the file). The drawing's box is 10.5 cm wide
+//   (Gelato's guide: left chest 2.5-5 in), centred 9.45 cm off the centre line: as far left as the area
+//   allows, with the widest drawings (city maps) 0.5 cm inside its edge. Until 09.12.26 it was 7.5 cm
+//   wide at 7.5 cm, which read as "middle" on this boxy cut; Gelato prints nothing past 15.25 cm.
+// Back: the drawing's box is 27 cm wide (1.75 cm from each edge), centred 17 cm below the area's top.
+const DPI = 300, AREA = { wCm: 30.5, hCm: 40.6 };
 const SPEC = {
-  front: { cm: 30, layout: { areaCm: 30, blockCm: 12, x0Cm: 16.5, y0Cm: 1.5 },
-           note: "full front area; art about 7.7 cm wide on the wearer's left chest (right side of the file)" },
-  back:  { cm: 30, layout: { scale: 1.10, dy: -30 }, note: 'centred on the back; contour about 23 cm wide' },
+  front: { layout: { dpi: DPI, ...AREA, artWCm: 10.5, cxCm: 15.25 + 9.45, cyCm: 10 },
+           note: 'left chest: drawing about 10.5 cm wide, 9.45 cm left of the centre line (as far left as the area allows) (wearer’s left)' },
+  back:  { layout: { dpi: DPI, ...AREA, artWCm: 27, cxCm: 15.25, cyCm: 17 },
+           note: 'centred on the back: drawing about 27 cm wide, centre 17 cm below the top of the area' },
 };
 const sides = (new URLSearchParams(location.search).get('side') || 'front,back').split(',');   // ?side=front re-renders fronts only
 const SAVE_URL = 'http://127.0.0.1:5175/save';
@@ -44,7 +47,7 @@ document.getElementById('shop').addEventListener('load', async () => {
   if (!api || !api.renderPrintFile) { status('The shop page has no renderPrintFile hook.'); return; }
   const eds = only ? only.split(',').map(Number) : api.EDITIONS;   // 1-100 plus city editions past 100
   const manifest = { dpi: DPI, generated: new Date().toISOString(), sides: {}, editions: [] };
-  for (const [side, s] of Object.entries(SPEC)) manifest.sides[side] = { widthCm: s.cm, heightCm: s.cm, px: px(s.cm), layout: s.layout || null, note: s.note };
+  for (const [side, s] of Object.entries(SPEC)) manifest.sides[side] = { widthCm: AREA.wCm, heightCm: AREA.hCm, px: [px(AREA.wCm), px(AREA.hCm)], layout: s.layout, note: s.note };
   let done = 0;
   try {
     for (const ed of eds) {
@@ -52,7 +55,7 @@ document.getElementById('shop').addEventListener('load', async () => {
       const art = city ? 'metro map' : api.NEW && api.NEW[ed] ? api.newArt(ed) : 'old generated contour';   // "new" = already updated
       const entry = { edition: ed, art, city: city ? { code: city.code, name: city.name, mapAuthor: city.author, licence: city.lic, source: city.src } : null, files: {} };
       for (const side of Object.keys(SPEC).filter(x => sides.includes(x))) {
-        const canvas = await api.renderPrintFile(ed, side, px(SPEC[side].cm), SPEC[side].layout);
+        const canvas = await api.renderPrintFile(ed, side, SPEC[side].layout);
         const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
         const name = `${side}/SP076-${pad(ed)}-${side}.png`;
         const res = await fetch(`${SAVE_URL}?name=${encodeURIComponent(name)}`, { method: 'POST', body: blob });

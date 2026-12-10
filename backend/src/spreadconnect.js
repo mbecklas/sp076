@@ -22,7 +22,9 @@ export const printFiles = edition => ({
   back: `spreadconnect/back/SP076-${pad(edition)}-back.png`,
 });
 export const POSITIONS_FILE = 'spreadconnect/positions.json';
-const DD_MAX = { width: 350, height: 450 };   // mm; Spreadconnect refuses bigger direct-to-garment prints
+// mm. Spreadconnect's limit for direct-to-garment is 350 x 450, but its own rounding pushes a box of exactly
+// 350 just past it (422 on nº 003, 10.12.26), so we keep half a millimetre of margin.
+const DD_MAX = { width: 349.5, height: 449.5 };
 
 // Reads positions.json from the Worker's private assets (it ships with ../prints on every deploy).
 export async function loadPositions(env) {

@@ -63,7 +63,7 @@ You need accounts at Cloudflare (free), Stripe and Spreadconnect. Run these in `
    `../prints/spreadconnect/positions.json` (`{ front: { "42": { offsetX, offsetY, width, height } }, back: … }`,
    mm from the print area's top-left), written by the crop script with the tight-cropped files.
    Spreadconnect stretches a file into its box, so a file and its box must come from the same crop run.
-   A missing or oversized box (DD max 350 x 450 mm) stops that order with an alert instead of printing it wrong.
+   A missing or oversized box (over 349.5 x 449.5 mm, half a mm under the DD max of 350 x 450) stops that order with an alert instead of printing it wrong.
 7. Deploy: `npm run deploy`. Put the address it prints into `WORKER_URL` in `wrangler.toml` and
    deploy again.
 8. Stripe → Developers → Webhooks → add endpoint `https://<worker>/api/stripe/webhook` with the events

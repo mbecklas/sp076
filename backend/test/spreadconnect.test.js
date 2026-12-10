@@ -10,7 +10,7 @@ const env = {
 };
 const positions = {
   front: { 42: { offsetX: 266, offsetY: 33.5, width: 81.9, height: 116.2 }, 212: { offsetX: 250, offsetY: 30, width: 90, height: 100 } },
-  back: { 42: { offsetX: 19.85, offsetY: 50, width: 350, height: 361 }, 212: { offsetX: 40, offsetY: 60, width: 310, height: 420 } },
+  back: { 42: { offsetX: 19.85, offsetY: 50, width: 349.5, height: 361 }, 212: { offsetX: 40, offsetY: 60, width: 310, height: 420 } },
 };
 const base = { reference: 'SP076-042-ABCD', name: 'Ana Maria Silva', email: 'ana@example.com', phone: '+351900000000',
   amount_total: 12400, currency: 'eur',
@@ -31,7 +31,7 @@ test('order body: one item per hoodie, positions, sizes, prices and address', ()
   assert.deepEqual(a.quantityItems, [{ quantity: 1, sizeId: 3, appearanceId: 2 }]);
   assert.deepEqual(c.quantityItems, [{ quantity: 1, sizeId: 5, appearanceId: 2 }]);
   assert.deepEqual(a.configurations[0], { image: { url: 'https://f/42f' }, view: 'FRONT', position: { offsetX: 266, offsetY: 33.5, width: 81.9, height: 116.2 } });
-  assert.deepEqual(a.configurations[1], { image: { url: 'https://f/42b' }, view: 'BACK', position: { offsetX: 19.85, offsetY: 50, width: 350, height: 361 } });
+  assert.deepEqual(a.configurations[1], { image: { url: 'https://f/42b' }, view: 'BACK', position: { offsetX: 19.85, offsetY: 50, width: 349.5, height: 361 } });
   assert.equal(c.configurations[1].position.height, 420);      // each number has its own box
   assert.deepEqual(a.customerPricePerItem, { amount: 60, currency: 'EUR' });
   // 124.00 paid for two hoodies at 60.00: shipping was 4.00, charged once
@@ -47,9 +47,10 @@ test('order body refuses a size it has no id for', () => {
 test('positions: a missing, broken or oversized box stops the order', () => {
   assert.throws(() => orderBody([{ ...base, edition: 7, size: 'M' }], env, { 7: { front: 'a', back: 'b' } }, positions), /No front print position for nº 007/);
   assert.throws(() => positionFor({ front: { 5: { offsetX: 1, offsetY: 1, width: 'x', height: 2 } } }, 5, 'front'), /Bad front/);
-  assert.throws(() => positionFor({ back: { 5: { offsetX: 0, offsetY: 0, width: 360, height: 400 } } }, 5, 'back'), /over the 350 x 450/);
-  assert.deepEqual(positionFor({ back: { 101: { offsetX: '19.85', offsetY: 50, width: 350, height: 361 } } }, 101, 'back'),
-    { offsetX: 19.85, offsetY: 50, width: 350, height: 361 });
+  assert.throws(() => positionFor({ back: { 5: { offsetX: 0, offsetY: 0, width: 350, height: 400 } } }, 5, 'back'), /over the 349.5 x 449.5/);
+  assert.throws(() => positionFor({ back: { 5: { offsetX: 0, offsetY: 0, width: 300, height: 449.6 } } }, 5, 'back'), /over/);
+  assert.deepEqual(positionFor({ back: { 101: { offsetX: '19.64', offsetY: 50.73, width: 349.5, height: 360.32 } } }, 101, 'back'),
+    { offsetX: 19.64, offsetY: 50.73, width: 349.5, height: 360.32 });
 });
 
 test('print files live under prints/spreadconnect', () => {

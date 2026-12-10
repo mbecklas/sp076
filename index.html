@@ -1390,7 +1390,22 @@ function drawChestPrint(ed) {
 }
 function drawBackPrint(ed) {
   const { ctx, c } = backPrint; ctx.clearRect(0, 0, c.width, c.height);
+  // Spreadconnect prints at most 35 x 45 cm, and tools/crop-spreadconnect.py shrinks bigger drawings around
+  // their centre. Measure the print version here and shrink the same way, so the 3D back is the printed size.
+  const m = document.createElement('canvas'); m.width = m.height = c.width;
+  const mctx = m.getContext('2d');
+  drawAtPrintScale(mctx, 'back', ed, () => drawBackArt(mctx, ed, cityImage(ed), true));
+  const a = mctx.getImageData(0, 0, m.width, m.height).data;
+  let x0 = m.width, y0 = m.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < m.height; y++) for (let x = 0; x < m.width; x++) if (a[(y * m.width + x) * 4 + 3] > 8) {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const cmPerUnit = 38.21 / REF_BOX.back;   // the back box's real width, as in render-prints.html
+  const k = x1 < 0 ? 1 : Math.min(1, 35 / ((x1 - x0 + 1) * cmPerUnit), 45 / ((y1 - y0 + 1) * cmPerUnit));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k); ctx.translate(-cx, -cy);
   drawAtPrintScale(ctx, 'back', ed, () => drawBackArt(ctx, ed, cityImage(ed), false));
+  ctx.restore();
   backPrint.t.needsUpdate = true;
 }
 // Production print file for one edition: a transparent PNG exactly the size of Gelato's print area,

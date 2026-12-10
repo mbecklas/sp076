@@ -4,6 +4,10 @@
  *
  * Every hoodie is a "one-time item": product type 20 (Men's Premium Hoodie), black, with that number's
  * front and back files placed in mm from the top-left of each print area. No pre-made products needed.
+ *
+ * Spreadconnect trims a design's transparent margins and stretches the rest into the given box, so every
+ * file is cropped tight to its drawing and has its own box: prints/spreadconnect/positions.json,
+ * { front: { "42": { offsetX, offsetY, width, height }, … }, back: { … } }, written by the crop script.
  */
 
 const pad = n => String(n).padStart(3, '0');
@@ -17,6 +21,29 @@ export const printFiles = edition => ({
   front: `spreadconnect/front/SP076-${pad(edition)}-front.png`,
   back: `spreadconnect/back/SP076-${pad(edition)}-back.png`,
 });
+export const POSITIONS_FILE = 'spreadconnect/positions.json';
+const DD_MAX = { width: 350, height: 450 };   // mm; Spreadconnect refuses bigger direct-to-garment prints
+
+// Reads positions.json from the Worker's private assets (it ships with ../prints on every deploy).
+export async function loadPositions(env) {
+  const res = await env.ASSETS.fetch(new Request(`https://assets.local/${POSITIONS_FILE}`));
+  if (!res.ok) throw new Error(`${POSITIONS_FILE} is missing from the deployed print files (${res.status}).`);
+  return res.json();
+}
+
+// The box for one number and side. Throws if it is missing or wrong, so nothing is printed in the wrong place.
+export function positionFor(positions, edition, side) {
+  const p = positions && positions[side] && positions[side][String(edition)];
+  if (!p) throw new Error(`No ${side} print position for nº ${pad(edition)} in ${POSITIONS_FILE}.`);
+  const box = { offsetX: Number(p.offsetX), offsetY: Number(p.offsetY), width: Number(p.width), height: Number(p.height) };
+  if (!Object.values(box).every(Number.isFinite) || box.width <= 0 || box.height <= 0) {
+    throw new Error(`Bad ${side} print position for nº ${pad(edition)}: ${JSON.stringify(p)}.`);
+  }
+  if (box.width > DD_MAX.width || box.height > DD_MAX.height) {
+    throw new Error(`The ${side} print for nº ${pad(edition)} is ${box.width} x ${box.height} mm, over the ${DD_MAX.width} x ${DD_MAX.height} mm limit.`);
+  }
+  return box;
+}
 
 async function call(env, method, path, body) {
   if (!env.SPREADCONNECT_API_KEY) throw new Error('SPREADCONNECT_API_KEY is not set.');
@@ -38,14 +65,11 @@ async function call(env, method, path, body) {
 }
 
 // The POST /orders body for a checkout. rows: its hoodies (one row each, same address, reference and total).
-// urls: { [edition]: { front, back } } signed links to the print files.
-export function orderBody(rows, env, urls) {
+// urls: { [edition]: { front, back } } signed links to the print files; positions: see positionFor.
+export function orderBody(rows, env, urls, positions) {
   const order = rows[0];
   const addr = JSON.parse(order.address_json || '{}');
   const sizes = JSON.parse(env.SPREADCONNECT_SIZES || '{}');
-  const front = JSON.parse(env.SPREADCONNECT_FRONT_POSITION || 'null');
-  const back = JSON.parse(env.SPREADCONNECT_BACK_POSITION || 'null');
-  if (!front || !back) throw new Error('SPREADCONNECT_FRONT_POSITION / SPREADCONNECT_BACK_POSITION are not set.');
   const currency = String(order.currency || env.CURRENCY || 'eur').toUpperCase();
   const priceCents = Number(env.PRICE_CENTS);
   // What the customer paid for shipping: the order total minus the hoodies (shipping is charged once).
@@ -67,8 +91,8 @@ export function orderBody(rows, env, urls) {
         printType: 'DD',                // direct to garment
         quantityItems: [{ quantity: 1, sizeId, appearanceId: Number(env.SPREADCONNECT_APPEARANCE) }],
         configurations: [
-          { image: { url: urls[r.edition].front }, view: 'FRONT', position: front },
-          { image: { url: urls[r.edition].back }, view: 'BACK', position: back },
+          { image: { url: urls[r.edition].front }, view: 'FRONT', position: positionFor(positions, r.edition, 'front') },
+          { image: { url: urls[r.edition].back }, view: 'BACK', position: positionFor(positions, r.edition, 'back') },
         ],
         customerPricePerItem: { amount: priceCents / 100, currency },
       };
@@ -87,12 +111,13 @@ export function orderBody(rows, env, urls) {
 
 // Creates the order (state NEW). Returns Spreadconnect's id as a string.
 export async function createOrder(rows, env, sign) {
+  const positions = await loadPositions(env);
   const urls = {};
   for (const r of rows) {
     const f = printFiles(r.edition);
     urls[r.edition] = { front: await sign(f.front), back: await sign(f.back) };
   }
-  const out = await call(env, 'POST', '/orders', orderBody(rows, env, urls));
+  const out = await call(env, 'POST', '/orders', orderBody(rows, env, urls, positions));
   if (!out || out.id == null) throw new Error(`Spreadconnect gave no order id: ${JSON.stringify(out).slice(0, 200)}`);
   return String(out.id);
 }

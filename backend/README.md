@@ -59,8 +59,11 @@ You need accounts at Cloudflare (free), Stripe and Spreadconnect. Run these in `
    ```
    Make up long random strings for the last three. `.dev.vars.example` says where each key comes from.
 6. The hoodie is set in `wrangler.toml`: product type 20 (Men's Premium Hoodie), black (appearance 2),
-   sizes S/M/L/XL = ids 2/3/4/5, and where each print sits (`SPREADCONNECT_FRONT_POSITION` /
-   `_BACK_POSITION`, mm from the print area's top-left; DD prints are at most 350 x 450 mm).
+   sizes S/M/L/XL = ids 2/3/4/5. Where each print sits is per number, in
+   `../prints/spreadconnect/positions.json` (`{ front: { "42": { offsetX, offsetY, width, height } }, back: … }`,
+   mm from the print area's top-left), written by the crop script with the tight-cropped files.
+   Spreadconnect stretches a file into its box, so a file and its box must come from the same crop run.
+   A missing or oversized box (DD max 350 x 450 mm) stops that order with an alert instead of printing it wrong.
 7. Deploy: `npm run deploy`. Put the address it prints into `WORKER_URL` in `wrangler.toml` and
    deploy again.
 8. Stripe → Developers → Webhooks → add endpoint `https://<worker>/api/stripe/webhook` with the events

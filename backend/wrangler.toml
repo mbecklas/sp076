@@ -36,10 +36,8 @@ PRINT_ORDERS = "draft"
 SPREADCONNECT_PRODUCT_TYPE = "20"
 SPREADCONNECT_APPEARANCE = "2"
 SPREADCONNECT_SIZES = '{"S":2,"M":3,"L":4,"XL":5}'
-# Where each print sits, in mm from the top-left of the print area (front 389.7 x 280.3, back 389.7 x 489.8).
-# Every edition's files share one canvas, so one position per side fits all. DD prints max 350 x 450 mm.
-SPREADCONNECT_FRONT_POSITION = '{"offsetX":200,"offsetY":0,"width":189.7,"height":200}'
-SPREADCONNECT_BACK_POSITION = '{"offsetX":19.85,"offsetY":20,"width":350,"height":450}'
+# Where each print sits differs per number: ../prints/spreadconnect/positions.json (mm from the print
+# area's top-left; front area 389.7 x 280.3, back 389.7 x 489.8; DD prints max 350 x 450 mm).
 # Shipping type id to use (from GET /orders/{id}/shippingTypes). Empty = the cheapest one offered.
 SPREADCONNECT_SHIPPING_TYPE = ""
 # Customer emails (thank-you with the unlock code, shipped with tracking) go out from this Gmail account,

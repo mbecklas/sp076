@@ -644,8 +644,8 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
     <div class="dbody">
       <div id="checkout">
         <div id="oItems"></div>
-        <div class="line-item"><span>Shipping</span><span id="oShip">€4.00</span></div>
-        <div class="line-item total"><span>Total</span><span id="oTotal">€64.00</span></div>
+        <div class="line-item"><span>Shipping</span><span id="oShip">€6.00</span></div>
+        <div class="line-item total"><span>Total</span><span id="oTotal">€66.00</span></div>
         <form id="form" novalidate>
           <fieldset>
             <legend>send it to</legend>
@@ -680,9 +680,9 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
           <div class="r"><span>Date</span><span id="rDate">--</span></div>
           <hr>
           <div id="rItems"></div>
-          <div class="r"><span>Shipping</span><span id="rShip">4.00</span></div>
+          <div class="r"><span>Shipping</span><span id="rShip">6.00</span></div>
           <hr>
-          <div class="r big-r"><span>Total EUR</span><span id="rTotal">64.00</span></div>
+          <div class="r big-r"><span>Total EUR</span><span id="rTotal">66.00</span></div>
           <div class="codes" id="rCodes" hidden></div>
           <div class="stamp">sold<small id="rStamp">nº 042 / 100</small></div>
           <div class="thanks hand-ink" id="thanksMsg">Cheers. This number’s yours now.<br>It won’t be made again.</div>
@@ -707,8 +707,8 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
           </div>
         </fieldset>
         <div class="line-item"><span id="cItems">1 hoodie</span><span id="cSub">€60.00</span></div>
-        <div class="line-item"><span>Shipping, one parcel</span><span id="cShip">€4.00</span></div>
-        <div class="line-item total"><span>Total</span><span id="cTotal">€64.00</span></div>
+        <div class="line-item"><span>Shipping, one parcel</span><span id="cShip">€6.00</span></div>
+        <div class="line-item total"><span>Total</span><span id="cTotal">€66.00</span></div>
         <div class="need-note hand-ink" id="crateNote"></div>
         <button class="submit" id="crateGo" type="button"><span id="crateGoLbl">check out</span></button>
         <p class="note" id="crateHold">Each number exists once, so nothing is held while it sits in your crate. At checkout they’re yours for 30 minutes while you pay.</p>
@@ -788,7 +788,7 @@ const EXTRA = [210, 212];
 const EDITIONS = [...Array.from({ length: 100 }, (_, i) => i + 1), ...EXTRA];
 const TOTAL = EDITIONS.length;
 // Prices in cents. The live shop sends its own (GET /api/editions -> pricing), so the page always matches Stripe.
-let SHOP = { price: 6000, shipEU: 400, shipWorld: 1000 };
+let SHOP = { price: 6000, shipEU: 600, shipWorld: 1000 };
 const isEdition = n => EDITIONS.includes(n);
 const of100 = (txt, n) => n <= 100 ? `${txt}/100` : txt;   // nº 042/100, but nº 210 has no fraction
 const SEED_AVAILABLE = [3, 9, 17, 23, 31, 38, 42, 47, 56, 64, 71, 76, 88, 96, 210, 212]; // demo stock

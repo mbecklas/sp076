@@ -1,16 +1,16 @@
 # SP076 shop backend
 
-One Cloudflare Worker that sells the 100 numbered hoodies and sends each paid order to Gelato for printing.
+One Cloudflare Worker that sells the 100 numbered hoodies and sends each paid order to Spreadconnect for printing.
 
 ```
 shop page ──► Worker ──► holds the number (D1 database, 30 min)
                     ──► Stripe Checkout (customer pays, gives address)
-Stripe ──"paid"──► Worker ──► marks it sold ──► Gelato order with that number's print files (from R2)
-Gelato ──"shipped"──► Worker ──► stores tracking ──► emails the customer (optional)
+Stripe ──"paid"──► Worker ──► marks it sold ──► Spreadconnect order with that number's print files
+Spreadconnect ──"shipped"──► Worker ──► stores tracking ──► emails the customer
 ```
 
 Running costs while selling: Cloudflare free tier, no monthly fees. You pay Stripe's fee per sale
-and Gelato's price per hoodie.
+and Spreadconnect's price per hoodie (about €30.60 with front and back, plus shipping).
 
 ## What it guarantees
 
@@ -21,49 +21,57 @@ and Gelato's price per hoodie.
 - **A crate checks out as one order.** Visitors collect up to 5 numbers in a crate (the site's cart,
   kept in their browser; nothing is held while it sits there). At checkout every number is held under
   one token, or none is: if one was taken meanwhile, the rest are given back and the site crosses it
-  out. One Stripe payment, shipping charged once, one Gelato order and parcel. Each hoodie still gets
+  out. One Stripe payment, shipping charged once, one Spreadconnect order and parcel. Each hoodie still gets
   its own orders row; rows of one checkout share `session_id` and `reference`.
 - **One visitor can have at most 2 checkouts open at a time**, so nobody can block the whole run.
-- **Repeated webhooks are harmless.** Orders are keyed by the Stripe session; Gelato is only called
-  if the order has no Gelato id yet, and a failed Gelato call makes Stripe retry later.
+- **Repeated webhooks are harmless.** Orders are keyed by the Stripe session; Spreadconnect is only
+  called if the order has no Spreadconnect id yet (or, when live, isn't confirmed yet), and a failed call
+  makes Stripe retry later.
+- **No sale for a size the printer can't make.** Checkout refuses a size Spreadconnect has out of stock
+  for the black hoodie (`GET /stock/productType/20`, cached 10 minutes). `/api/editions` lists them in
+  `soldOutSizes` so the site can grey them out.
 - **Print files stay private.** They ship with the Worker as static assets, but every request goes
-  through the Worker first (`run_worker_first`), so they can't be browsed. Gelato gets links that
+  through the Worker first (`run_worker_first`), so they can't be browsed. Spreadconnect gets links that
   are signed and stop working after 14 days.
-- **Nothing is printed by accident.** `GELATO_ORDER_TYPE = "draft"` until you change it to `"order"`.
+- **Nothing is printed by accident.** `PRINT_ORDERS = "draft"`: orders wait in Spreadconnect as NEW,
+  unconfirmed. Only `"live"` picks a shipping type and confirms them, which prints and charges.
 
 ## One-time setup
 
-You need accounts at Cloudflare (free), Stripe and Gelato. Run these in `backend/`.
+You need accounts at Cloudflare (free), Stripe and Spreadconnect. Run these in `backend/`.
 
 1. Install the tools: `npm install`
 2. Log in to Cloudflare: `npx wrangler login`
 3. Create the database: `npx wrangler d1 create sp076`. Copy the `database_id` it prints into
    `wrangler.toml`. Then: `npm run db:remote`
-4. Print files: nothing to do. The 200 files in `../prints` are uploaded with every `npm run deploy` as private
+4. Print files: nothing to do. The files in `../prints` (Spreadconnect's are in `../prints/spreadconnect/front`
+   and `/back`, `SP076-NNN-front.png` / `-back.png`) are uploaded with every `npm run deploy` as private
    static assets (free plan, no card). The Worker only serves them through signed links. (If you ever
    enable R2 instead, bind a bucket as `PRINTS` and run `npm run upload-prints`; the Worker prefers it.)
 5. Add the secrets (each command asks for the value):
    ```
    npx wrangler secret put STRIPE_SECRET_KEY
    npx wrangler secret put STRIPE_WEBHOOK_SECRET
-   npx wrangler secret put GELATO_API_KEY
-   npx wrangler secret put GELATO_WEBHOOK_TOKEN
+   npx wrangler secret put SPREADCONNECT_API_KEY
+   npx wrangler secret put SPREADCONNECT_WEBHOOK_SECRET
    npx wrangler secret put FILE_SIGNING_SECRET
    npx wrangler secret put IP_SALT
    ```
    Make up long random strings for the last three. `.dev.vars.example` says where each key comes from.
-6. Choose the hoodie in Gelato's catalogue and paste its product UID for each size into
-   `GELATO_PRODUCTS` in `wrangler.toml`. Check the product's print areas: if the front isn't called
-   `default`, change `GELATO_FRONT_FILE_TYPE`. Also check that the print files' sizes (12 cm front,
-   30 cm back) fit its print areas.
+6. The hoodie is set in `wrangler.toml`: product type 20 (Men's Premium Hoodie), black (appearance 2),
+   sizes S/M/L/XL = ids 2/3/4/5, and where each print sits (`SPREADCONNECT_FRONT_POSITION` /
+   `_BACK_POSITION`, mm from the print area's top-left; DD prints are at most 350 x 450 mm).
 7. Deploy: `npm run deploy`. Put the address it prints into `WORKER_URL` in `wrangler.toml` and
    deploy again.
 8. Stripe → Developers → Webhooks → add endpoint `https://<worker>/api/stripe/webhook` with the events
    `checkout.session.completed`, `checkout.session.expired`,
    `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`.
    Copy its signing secret into `STRIPE_WEBHOOK_SECRET` (step 5).
-9. Gelato → Developer → Webhooks → add `https://<worker>/api/gelato/webhook?token=<GELATO_WEBHOOK_TOKEN>`
-   for order status and tracking updates.
+9. Spreadconnect webhooks: put the API key and the same webhook secret in `.dev.vars`, then
+   `node scripts/spreadconnect-subscribe.mjs` lists the subscriptions and `--apply` subscribes
+   `Shipment.sent`, `Order.processed`, `Order.cancelled` and `Order.needs-action` to
+   `https://api.sp076.com/api/spreadconnect/webhook`. Spreadconnect signs each call (`X-SPRD-SIGNATURE`,
+   Base64 HMAC-SHA256 of the body with that secret); unsigned or wrongly signed calls get a 401.
 10. Deploy the site (see below). `index.html` keeps an empty `sp076-api` meta tag, which makes it a
     demo that charges nothing; the build fills in the Worker address.
 
@@ -71,8 +79,8 @@ You need accounts at Cloudflare (free), Stripe and Gelato. Run these in `backend
 
 The shop page is served at **https://sp076.com** by a second, static-only Worker named `sp076`,
 configured in `../site/wrangler.toml`. This shop Worker answers on **https://api.sp076.com** (and on
-its workers.dev address, where the test-mode Stripe and Gelato webhooks point). Use
-`https://api.sp076.com/api/...` for the live-mode Stripe webhook and the Gelato webhook.
+its workers.dev address, where the test-mode Stripe webhook points). Use
+`https://api.sp076.com/api/...` for the live-mode Stripe webhook and the Spreadconnect webhooks.
 
     npm run deploy:site
 
@@ -102,9 +110,11 @@ them. To read notes without email:
 ## Alerts to you
 
 The same email setup (NOTIFY_TO) also sends you:
-- **SP076 sold: nº NNN (size)** for every paid order, once Gelato has accepted it (draft or real).
-- **ACTION NEEDED: ... Gelato refused it** the first time Gelato rejects a paid order, with Gelato's
-  reason. Stripe keeps retrying for up to 3 days; a sale email follows if a retry succeeds.
+- **SP076 sold: nº NNN (size)** for every paid order, once Spreadconnect has accepted it (draft or live).
+- **ACTION NEEDED: ... Spreadconnect refused it** the first time Spreadconnect rejects a paid order,
+  with its reason. Stripe keeps retrying for up to 3 days; a sale email follows if a retry succeeds.
+- **ACTION NEEDED: Spreadconnect cancelled / needs you for ...** when its webhook says an order was
+  cancelled or is stuck (`Order.needs-action`, with the reason).
 
 - **Thank-you email NOT sent** if Gmail refused the customer's thank-you email, with their codes so
   you can send them by hand.
@@ -121,7 +131,7 @@ Without it, no customer emails are sent. Code: `src/mail.js` (sending), `src/ema
 - **Thank-you**, right after payment: their print, the number, size, and the **unlock code** for each
   hoodie (`orders.unlock_code`, e.g. `m45k7qx` for nº 045: a letter, the number, four characters).
   Sent once per order (`thanks_email_at`). The test hoodie (00/00) gets one too, with a sample code.
-- **Shipped**, when Gelato's webhook brings tracking: link and code.
+- **Shipped**, when Spreadconnect's `Shipment.sent` webhook brings tracking: link and code.
 - The pictures are `https://sp076.com/mail/SP076-NNN.png`, made from the back print files by
   `python ../tools/make-mail-images.py`. Re-run it after re-rendering prints, then `npm run deploy:site`.
 - Gmail allows about 500 emails a day. If Google blocks a login, emails fail and you get an alert.
@@ -129,40 +139,41 @@ Without it, no customer emails are sent. Code: `src/mail.js` (sending), `src/ema
 ## Testing before going live
 
 - Use Stripe **test keys** (`sk_test_…`) and pay with card `4242 4242 4242 4242`.
-- Keep `GELATO_ORDER_TYPE = "draft"`: orders appear in Gelato's dashboard but nothing is produced or charged.
+- Keep `PRINT_ORDERS = "draft"`: orders appear in Spreadconnect as NEW but nothing is produced or charged.
 - Locally:
   1. `cp .dev.vars.example .dev.vars` and fill it in.
   2. `npm run db:local`.
   3. `npm run dev` (Worker on http://localhost:8787).
   4. `stripe listen --forward-to localhost:8787/api/stripe/webhook` (Stripe CLI).
-- `npm test` checks the Stripe signature verification and request encoding.
-- To test without touching Gelato, put `GELATO_API_URL=http://127.0.0.1:<port>/v4/orders` in `.dev.vars`
-  and run a small stand-in server there; never set it on the live Worker.
+- `npm test` checks signatures, the crate, emails and the Spreadconnect order payload.
+- To test without touching Spreadconnect, run a small stand-in server and start the Worker with
+  `--var SPREADCONNECT_API_URL:http://127.0.0.1:<port>`; never set it on the live Worker.
+- Spreadconnect can fake its webhooks for an order: `POST /orders/{id}/simulate/shipment-sent` (also
+  `order-processed`, `order-cancelled`); the docs list these under its staging environment.
 - On Windows, stop `wrangler dev` with Ctrl+C in its own terminal. Killing it any other way can leave
   `workerd.exe` running on port 8787, which makes the next run hang.
 
 ## Going live
 
 1. Swap in Stripe live keys and the live webhook secret.
-2. Order one hoodie yourself with `GELATO_ORDER_TYPE = "draft"` and check the draft in Gelato's
+2. Order one hoodie yourself with `PRINT_ORDERS = "draft"` and check the order in Spreadconnect's
    dashboard: the files, the placement and the address.
-3. Set `GELATO_ORDER_TYPE = "order"` and deploy.
+3. Make sure Spreadconnect has a payment method, set `PRINT_ORDERS = "live"` and deploy.
 
-## Things to confirm with Gelato
+## Database note
 
-These come from Gelato's public examples. Check them against your account's API docs:
-- The file type names for the front and back print areas.
-- The webhook payload fields: the Worker reads `orderReferenceId`/`orderId`, `fulfillmentStatus`,
-  and `trackingUrl`/`trackingCode`, either at the top level or under `items[0].fulfillments[0]`.
+The `orders` columns `gelato_order_id`, `gelato_status` and `gelato_error` keep their old names (to
+avoid a migration) but now hold the Spreadconnect order id, its state (NEW, CONFIRMED, PROCESSED, SENT,
+CANCELLED, NEEDS_ACTION) and the last error.
 
 ## API
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/editions` | `{ sold: [...], held: [...], available }` |
-| POST | `/api/checkout` | body `{ items: [{ edition, size }, …], zone }` (or the older `{ edition, size, zone }`), returns `{ url }` for Stripe Checkout; 409 with `gone: [...]` if a number was taken |
+| GET | `/api/editions` | `{ sold: [...], held: [...], available, pricing, soldOutSizes }` |
+| POST | `/api/checkout` | body `{ items: [{ edition, size }, …], zone }` (or the older `{ edition, size, zone }`), returns `{ url }` for Stripe Checkout; 409 with `gone: [...]` if a number was taken, or with `soldOutSizes` if the printer is out of a size |
 | POST | `/api/release` | body `{ hold }`: frees every number in that checkout when the customer cancels |
 | GET | `/api/order?session_id=` | order status for the thank-you screen |
 | POST | `/api/stripe/webhook` | Stripe events (signature checked) |
-| POST | `/api/gelato/webhook?token=` | Gelato status and tracking (token checked) |
-| GET | `/files/...?exp=&sig=` | signed print-file links for Gelato |
+| POST | `/api/spreadconnect/webhook` | Spreadconnect events: shipped, processed, cancelled, needs action (signature checked) |
+| GET | `/files/...?exp=&sig=` | signed print-file links for Spreadconnect |

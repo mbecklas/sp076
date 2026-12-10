@@ -6,11 +6,11 @@ STRIPE_SECRET_KEY=sk_test_...
 # From `stripe listen --forward-to localhost:8787/api/stripe/webhook` locally,
 # or Stripe → Developers → Webhooks → your endpoint → Signing secret when live.
 STRIPE_WEBHOOK_SECRET=whsec_...
-# Gelato dashboard → Developer → API keys
-GELATO_API_KEY=
-# Any long random string. Put it in the Gelato webhook URL: …/api/gelato/webhook?token=THIS
-GELATO_WEBHOOK_TOKEN=
-# Any long random string. Signs the private links Gelato uses to download print files.
+# Spreadconnect → Connect Integration → API key
+SPREADCONNECT_API_KEY=
+# Any long random string. Spreadconnect signs its webhooks with it (scripts/spreadconnect-subscribe.mjs sends it).
+SPREADCONNECT_WEBHOOK_SECRET=
+# Any long random string. Signs the private links Spreadconnect uses to download print files.
 FILE_SIGNING_SECRET=
 # Any random string. Mixed into hashed visitor IPs.
 IP_SALT=

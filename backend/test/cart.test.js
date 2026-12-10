@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCart, sessionItems, saleAlert } from '../src/index.js';
 
-const env = { GELATO_ORDER_TYPE: 'draft' };
+const env = { PRINT_ORDERS: 'draft' };
 
 test('a crate of numbers and sizes is accepted', () => {
   assert.deepEqual(parseCart({ items: [{ edition: 42, size: 'm' }, { edition: 210, size: 'XL' }] }, env).items,
@@ -21,7 +21,7 @@ test('bad crates are refused', () => {
   assert.match(parseCart({ items: [{ edition: 150, size: 'M' }] }, env).error, /Pick a number/);
   assert.match(parseCart({ items: [{ edition: 42, size: 'XXL' }] }, env).error, /size for nº 042/);
   assert.match(parseCart({ items: [{ edition: 101, size: 'M' }, { edition: 42, size: 'M' }] }, env).error, /on its own/);
-  assert.match(parseCart({ items: [{ edition: 101, size: 'M' }] }, { GELATO_ORDER_TYPE: 'order' }).error, /Pick a number/);
+  assert.match(parseCart({ items: [{ edition: 101, size: 'M' }] }, { PRINT_ORDERS: 'live' }).error, /Pick a number/);
 });
 
 test('session metadata: new items list and old single number', () => {
@@ -32,7 +32,7 @@ test('session metadata: new items list and old single number', () => {
 
 test('sale email for a crate lists every hoodie and the total once', () => {
   const base = { amount_total: 12400, currency: 'eur', reference: 'SP076-042-ABCD', name: 'Ana', email: 'a@example.com', address_json: '{}' };
-  const m = saleAlert([{ ...base, edition: 42, size: 'M' }, { ...base, edition: 212, size: 'L' }], env, { gelatoId: 'g-1' });
+  const m = saleAlert([{ ...base, edition: 42, size: 'M' }, { ...base, edition: 212, size: 'L' }], env, { printId: '1' });
   assert.equal(m.subject, 'SP076 sold: nº 042 (M), nº 212 (L)');
   assert.match(m.text, /nº 042\/100, size M\nnº 212, size L\nPaid 124\.00 EUR for 2 hoodies/);
 });

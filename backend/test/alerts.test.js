@@ -1,4 +1,4 @@
-// The owner's sale and "Gelato refused" emails.
+// The owner's sale and "Spreadconnect refused" emails.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { saleAlert, buildOwnerEmail } from '../src/index.js';
@@ -12,24 +12,24 @@ const decode = raw => {
 };
 
 test('sale email: number, size, money, customer, and the draft warning', () => {
-  const m = saleAlert(order, { GELATO_ORDER_TYPE: 'draft' }, { gelatoId: 'g-123' });
+  const m = saleAlert(order, { PRINT_ORDERS: 'draft' }, { printId: '123456' });
   assert.equal(m.subject, 'SP076 sold: nº 042 (M)');
   assert.match(m.text, /nº 042\/100, size M, paid 192\.00 EUR/);
   assert.match(m.text, /Ana Silva <ana@example\.com>/);
   assert.match(m.text, /Lisboa, PT/);
-  assert.match(m.text, /g-123/);
+  assert.match(m.text, /order 123456/);
   assert.match(m.text, /still DRAFTS/);
-  assert.match(saleAlert(order, { GELATO_ORDER_TYPE: 'order' }, { gelatoId: 'g' }).text, /will print and ship/);
+  assert.match(saleAlert(order, { PRINT_ORDERS: 'live' }, { printId: '1' }).text, /will print and ship/);
 });
 
-test('refused email says action is needed and includes Gelato\'s reason', () => {
-  const m = saleAlert(order, {}, { error: 'Gelato 402: {"message":"insufficient balance"}' });
-  assert.match(m.subject, /^ACTION NEEDED: SP076 nº 042 paid, but Gelato refused it$/);
-  assert.match(m.text, /insufficient balance/);
+test('refused email says action is needed and includes Spreadconnect\'s reason', () => {
+  const m = saleAlert(order, {}, { error: 'Spreadconnect 422 on POST /orders: {"message":"no payment method"}' });
+  assert.match(m.subject, /^ACTION NEEDED: SP076 nº 042 paid, but Spreadconnect refused it$/);
+  assert.match(m.text, /no payment method/);
 });
 
 test('owner email is valid MIME with reply-to the customer', () => {
-  const raw = buildOwnerEmail('notes@sp076.com', 'owner@example.com', { ...saleAlert(order, {}, { gelatoId: 'g' }), at: 1796000000 });
+  const raw = buildOwnerEmail('notes@sp076.com', 'owner@example.com', { ...saleAlert(order, {}, { printId: '1' }), at: 1796000000 });
   const d = decode(raw);
   assert.match(d.head, /Reply-To: ana@example\.com/);
   assert.equal(d.subject, 'SP076 sold: nº 042 (M)');

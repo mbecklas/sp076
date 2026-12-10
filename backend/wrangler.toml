@@ -2,7 +2,7 @@ name = "sp076-shop"
 main = "src/index.js"
 compatibility_date = "2025-11-01"
 
-# Public API address. workers.dev stays on because the Stripe and Gelato webhooks point at it.
+# Public API address. workers.dev stays on because the test-mode Stripe webhook points at it.
 workers_dev = true
 routes = [{ pattern = "api.sp076.com", custom_domain = true }]
 
@@ -17,7 +17,7 @@ enabled = true
 # The shop page's address. Used for Stripe's return links and for CORS.
 SITE_URL = "https://sp076.com/"
 ALLOWED_ORIGINS = "https://sp076.com,http://localhost:5174"
-# This Worker's own public address (filled in after the first deploy); Gelato downloads the print files from here.
+# This Worker's own public address; Spreadconnect downloads the print files from here (signed links).
 WORKER_URL = "https://api.sp076.com"
 PRICE_CENTS = "6000"
 CURRENCY = "eur"
@@ -29,15 +29,19 @@ SHIPPING_WORLD_CENTS = "1000"
 SHIP_COUNTRIES_EU = "AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE,GB"
 # Zone 2, "other": every other country the shop ships to. Edit freely; outside the EU the buyer may pay import fees.
 SHIP_COUNTRIES_WORLD = "CH,NO,IS,LI,AD,MC,SM,RS,BA,ME,MK,AL,MD,UA,GE,TR,IL,AE,SA,QA,KW,BH,OM,US,CA,MX,BR,AR,CL,CO,PE,UY,AU,NZ,JP,KR,SG,HK,TW,MY,TH,PH,ID,VN,IN,ZA,MA"
-# "draft" = Gelato stores the order but prints nothing. Switch to "order" when you go live.
-GELATO_ORDER_TYPE = "draft"
-# Gelato product UID per size, copied from the chosen hoodie in Gelato's catalogue.
-GELATO_PRODUCTS = '{"S":"apparel_product_gca_t-shirt_gsc_pullover_gcu_unisex_gqa_prm_gsi_s_gco_black_gpr_4-4_as-colour_5161","M":"apparel_product_gca_t-shirt_gsc_pullover_gcu_unisex_gqa_prm_gsi_m_gco_black_gpr_4-4_as-colour_5161","L":"apparel_product_gca_t-shirt_gsc_pullover_gcu_unisex_gqa_prm_gsi_l_gco_black_gpr_4-4_as-colour_5161","XL":"apparel_product_gca_t-shirt_gsc_pullover_gcu_unisex_gqa_prm_gsi_xl_gco_black_gpr_4-4_as-colour_5161"}'
-# Gelato file types for each print area. "default" is the front; check the chosen product's print areas.
-GELATO_FRONT_FILE_TYPE = "default"
-GELATO_BACK_FILE_TYPE = "back"
-# Leave empty for Gelato's cheapest method, or set e.g. "normal" / "express".
-GELATO_SHIPMENT_METHOD = ""
+# Print on demand: Spreadconnect (api.spreadconnect.app). "draft" = orders wait in Spreadconnect as NEW and
+# are never printed or charged. Switch to "live" at go-live: orders are then confirmed and printed.
+PRINT_ORDERS = "draft"
+# Men's Premium Hoodie (product type 20), black (appearance 2); size letter -> Spreadconnect size id.
+SPREADCONNECT_PRODUCT_TYPE = "20"
+SPREADCONNECT_APPEARANCE = "2"
+SPREADCONNECT_SIZES = '{"S":2,"M":3,"L":4,"XL":5}'
+# Where each print sits, in mm from the top-left of the print area (front 389.7 x 280.3, back 389.7 x 489.8).
+# Every edition's files share one canvas, so one position per side fits all. DD prints max 350 x 450 mm.
+SPREADCONNECT_FRONT_POSITION = '{"offsetX":200,"offsetY":0,"width":189.7,"height":200}'
+SPREADCONNECT_BACK_POSITION = '{"offsetX":19.85,"offsetY":20,"width":350,"height":450}'
+# Shipping type id to use (from GET /orders/{id}/shippingTypes). Empty = the cheapest one offered.
+SPREADCONNECT_SHIPPING_TYPE = ""
 # Customer emails (thank-you with the unlock code, shipped with tracking) go out from this Gmail account,
 # logged in with a Google App Password in the secret GMAIL_APP_PASSWORD. Without that secret, no customer emails.
 GMAIL_USER = "sp076.movement@gmail.com"

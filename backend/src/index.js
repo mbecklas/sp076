@@ -5,9 +5,9 @@
  *   POST /api/checkout          hold every number in the visitor's crate and open one Stripe Checkout
  *   POST /api/release           give held numbers back (customer cancelled)
  *   GET  /api/order             order status for the "thank you" screen
- *   POST /api/stripe/webhook    Stripe says paid / expired -> sell or free the number, send to Gelato
- *   POST /api/gelato/webhook    Gelato says shipped -> store tracking, email the customer
- *   GET  /files/...             signed, expiring links to the print files (for Gelato only)
+ *   POST /api/stripe/webhook    Stripe says paid / expired -> sell or free the number, send to Spreadconnect
+ *   POST /api/spreadconnect/webhook  Spreadconnect says shipped / needs action -> store tracking, email
+ *   GET  /files/...             signed, expiring links to the print files (for the printer only)
  *   POST /api/message           a question or feedback from the site -> stored, and emailed to the owner
  *
  * Customer emails (thank-you with the unlock code, shipped with tracking) go out through Gmail: src/mail.js.
@@ -15,6 +15,7 @@
 
 import { sendMail } from './mail.js';
 import { thanksEmail, shippedEmail, unlockCode } from './emails.js';
+import { isLive, createOrder, confirmOrder, soldOutSizes, verifySignature, readEvent } from './spreadconnect.js';
 
 const HOLD_SECONDS = 32 * 60;          // a number is held this long while its owner is in checkout
 const CHECKOUT_SECONDS = 31 * 60;      // Stripe's session ends before the hold does (Stripe minimum is 30 min)
@@ -23,14 +24,14 @@ const MAX_PER_ORDER = 5;               // hoodies in one checkout (keep in step 
 const FILE_LINK_SECONDS = 14 * 24 * 3600;
 const SIZES = ['S', 'M', 'L', 'XL'];
 // nº 101 is the owner's test hoodie (shown on the site as 00/00). It is not one of the 100: it skips the
-// stock table, can be bought again and again, and only works while Gelato orders are drafts.
+// stock table, can be bought again and again, and only works while print orders are drafts (PRINT_ORDERS).
 const TEST_EDITION = 101;
 // 1-100, plus city editions whose phone code is past 100 (Athens 210, New York 212). Keep in step with index.html.
 const EXTRA_EDITIONS = [210, 212];
 const TOTAL_EDITIONS = 100 + EXTRA_EDITIONS.length;
 const isEdition = n => Number.isInteger(n) && ((n >= 1 && n <= 100) || EXTRA_EDITIONS.includes(n));
 const of100 = n => n <= 100 ? `${pad(n)}/100` : pad(n);
-const testOpen = env => (env.GELATO_ORDER_TYPE || 'draft') === 'draft';
+const testOpen = env => !isLive(env);
 const pad = n => String(n).padStart(3, '0');
 const now = () => Math.floor(Date.now() / 1000);
 // Two shipping zones: "eu" (EU + UK) and "world" (everything else the shop ships to).
@@ -62,7 +63,7 @@ export default {
       else if (route === 'GET /api/order') res = await orderStatus(url, env);
       else if (route === 'POST /api/message') res = await receiveMessage(request, env, ctx);
       else if (route === 'POST /api/stripe/webhook') return await stripeWebhook(request, env, ctx);
-      else if (route === 'POST /api/gelato/webhook') return await gelatoWebhook(request, url, env);
+      else if (route === 'POST /api/spreadconnect/webhook') return await spreadconnectWebhook(request, env, ctx);
       else if (request.method === 'GET' && url.pathname.startsWith('/files/')) return await printFile(url, env);
       else res = json({ error: 'Not found' }, 404);
       for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
@@ -83,7 +84,8 @@ async function listEditions(env) {
   ).bind(t).all();
   const sold = results.filter(r => r.status === 'sold').map(r => r.id);
   const held = results.filter(r => r.status === 'reserved').map(r => r.id);
-  return json({ total: TOTAL_EDITIONS, sold, held, available: TOTAL_EDITIONS - sold.length - held.length, pricing: pricing(env) }, 200, { 'Cache-Control': 'no-store' });
+  return json({ total: TOTAL_EDITIONS, sold, held, available: TOTAL_EDITIONS - sold.length - held.length, pricing: pricing(env),
+    soldOutSizes: await soldOutSizes(env) }, 200, { 'Cache-Control': 'no-store' });
 }
 
 /* ------------------------------------------------------------------ checkout */
@@ -114,6 +116,12 @@ async function startCheckout(request, env) {
   const { items } = cart;
   const zone = String(body.zone || '');
   if (!shippingFor(zone, env)) return json({ error: 'Tick where it ships to: EU + UK, or other.' }, 400);
+  // The printer can run out of a size of the blank hoodie; don't take money for one it can't make.
+  const out = await soldOutSizes(env), short = items.filter(it => out.includes(it.size));
+  if (short.length) {
+    return json({ error: `Size ${[...new Set(short.map(it => it.size))].join(' and ')} is sold out at our printer right now. ` +
+      `Pick another size for ${short.map(it => `nº ${pad(it.edition)}`).join(', ')}, or try again in a few days.`, soldOutSizes: out }, 409);
+  }
   if (items[0].edition === TEST_EDITION) return json(await createCheckoutSession(env, items, 'test', now(), zone));
 
   const t = now(), ipHash = await sha256(`${env.IP_SALT || 'sp076'}:${request.headers.get('CF-Connecting-IP') || ''}`);
@@ -165,7 +173,7 @@ async function createCheckoutSession(env, items, hold, t, zone) {
           currency: env.CURRENCY,
           unit_amount: Number(env.PRICE_CENTS),
           product_data: edition === TEST_EDITION
-            ? { name: 'SP076 hoodie nº 00/00 (test piece)', description: `Size ${size}. Owner's test hoodie, sent to Gelato as nº 101.` }
+            ? { name: 'SP076 hoodie nº 00/00 (test piece)', description: `Size ${size}. Owner's test hoodie, sent to the printer as nº 101.` }
             : { name: `SP076 hoodie nº ${of100(edition)}`, description: `Size ${size}. One of one: this number is never made again.` },
         },
       })),
@@ -267,10 +275,11 @@ async function recordPaidOrder(session, env, ctx) {
   const who = { email: details.email || null, name: ship.name || details.name || null, phone: details.phone || null,
     address_json: JSON.stringify(ship.address || details.address || {}) };
 
-  if (items[0].edition === TEST_EDITION) {        // test hoodie: straight to a Gelato draft, nothing stored
-    if (!testOpen(env)) throw new Error('Test hoodie paid while Gelato orders are live; not sent.');
-    const g = await createGelatoOrder([{ ...items[0], reference, ...who, currency: session.currency }], env);
-    console.log('Test hoodie Gelato draft', g.id, reference);
+  if (items[0].edition === TEST_EDITION) {        // test hoodie: straight to a Spreadconnect draft, nothing stored
+    if (!testOpen(env)) throw new Error('Test hoodie paid while print orders are live; not sent.');
+    const id = await createOrder([{ ...items[0], reference, ...who, amount_total: session.amount_total, currency: session.currency }],
+      env, key => signedFileUrl(env, key));
+    console.log('Test hoodie Spreadconnect draft', id, reference);
     // the owner sees the real customer email; the code is a sample and is not stored
     const sample = [{ ...items[0], reference, ...who, amount_total: session.amount_total, currency: session.currency, unlock_code: unlockCode(items[0].edition) }];
     later(ctx, sendMail(env, { to: who.email, ...thanksEmail(sample, env) }));
@@ -290,19 +299,29 @@ async function recordPaidOrder(session, env, ctx) {
   ]));
 
   const { results: rows } = await env.DB.prepare(`SELECT * FROM orders WHERE session_id = ? ORDER BY rowid`).bind(session.id).all();
-  later(ctx, sendThanks(env, session.id, rows));  // once per order, whatever Gelato says
-  if (rows[0].gelato_order_id) return;            // already sent on an earlier delivery of this webhook
-  let g;
+  if (!rows.length) throw new Error(`Paid session ${session.id} stored no order rows (numbers already sold to another order?).`);
+  later(ctx, sendThanks(env, session.id, rows));  // once per order, whatever the printer says
+  // The gelato_* columns now hold the Spreadconnect order (names kept to avoid a migration):
+  // gelato_order_id = Spreadconnect id, gelato_status = NEW / CONFIRMED / PROCESSED / SENT / CANCELLED / NEEDS_ACTION.
+  const first = rows[0];
+  if (first.gelato_order_id && (!isLive(env) || first.gelato_status !== 'NEW')) return;   // done on an earlier delivery
+  let id = first.gelato_order_id;
   try {
-    g = await createGelatoOrder(rows, env);       // one Gelato order and one parcel for the whole crate
-    await env.DB.prepare(`UPDATE orders SET gelato_order_id = ?, gelato_status = ?, gelato_error = NULL WHERE session_id = ?`)
-      .bind(g.id, g.fulfillmentStatus || g.status || 'created', session.id).run();
+    if (!id) {                                    // one Spreadconnect order and one parcel for the whole crate
+      id = await createOrder(rows, env, key => signedFileUrl(env, key));
+      await env.DB.prepare(`UPDATE orders SET gelato_order_id = ?, gelato_status = 'NEW', gelato_error = NULL WHERE session_id = ?`)
+        .bind(id, session.id).run();
+    }
+    if (isLive(env)) {                            // pick shipping and confirm, so it gets printed
+      await confirmOrder(id, env);
+      await env.DB.prepare(`UPDATE orders SET gelato_status = 'CONFIRMED', gelato_error = NULL WHERE session_id = ?`).bind(session.id).run();
+    }
   } catch (err) {
     await env.DB.prepare(`UPDATE orders SET gelato_error = ? WHERE session_id = ?`).bind(String(err.message).slice(0, 500), session.id).run();
-    if (!rows[0].gelato_error) await alertOwner(env, saleAlert(rows, env, { error: err.message }));   // first failure only, not every retry
-    throw err;   // a 500 makes Stripe deliver the webhook again later, which retries Gelato
+    if (!first.gelato_error) await alertOwner(env, saleAlert(rows, env, { error: err.message, printId: id }));   // first failure only
+    throw err;   // a 500 makes Stripe deliver the webhook again later, which retries the printer
   }
-  await alertOwner(env, saleAlert(rows, env, { gelatoId: g.id, afterRetry: !!rows[0].gelato_error }));
+  await alertOwner(env, saleAlert(rows, env, { printId: id, afterRetry: !!first.gelato_error }));
 }
 
 // Runs work after the response when the runtime allows it (tests call without ctx).
@@ -327,14 +346,14 @@ async function sendThanks(env, sessionId, rows) {
   return ok;
 }
 
-// The owner's email for a paid order: a sale, or a sale Gelato refused (which needs action).
+// The owner's email for a paid order: a sale, or a sale Spreadconnect refused (which needs action).
 // rows: the order's hoodies (one row each), or a single row.
-function saleAlert(rows, env, { gelatoId, error, afterRetry }) {
+function saleAlert(rows, env, { printId, error, afterRetry }) {
   rows = [].concat(rows);
   const order = rows[0], addr = JSON.parse(order.address_json || '{}');
   const n = rows.map(r => pad(r.edition)).join(', ');
   const money = order.amount_total == null ? '' : `${(order.amount_total / 100).toFixed(2)} ${String(order.currency || '').toUpperCase()}`;
-  const draft = (env.GELATO_ORDER_TYPE || 'draft') === 'draft';
+  const draft = !isLive(env);
   const lines = [
     ...rows.map((r, i) => `nº ${of100(r.edition)}, size ${r.size}${money && !i && rows.length === 1 ? `, paid ${money}` : ''}`),
     ...(money && rows.length > 1 ? [`Paid ${money} for ${rows.length} hoodies`] : []),
@@ -344,15 +363,16 @@ function saleAlert(rows, env, { gelatoId, error, afterRetry }) {
     '',
   ];
   if (error) {
-    lines.push('Gelato REFUSED this order, so nothing will be printed yet.', `Gelato said: ${String(error).slice(0, 500)}`, '',
+    lines.push('Spreadconnect REFUSED this order, so nothing will be printed yet.', `Spreadconnect said: ${String(error).slice(0, 500)}`,
+      ...(printId ? [`(The order exists in Spreadconnect as ${printId}, but was not confirmed.)`] : []), '',
       'Stripe retries automatically for up to 3 days; you get another email when it goes through.',
-      'If the problem is on Gelato\'s side (billing, address), fix it there. Otherwise, ask Claude to look at it.');
+      'If the problem is on Spreadconnect\'s side (payment method, address, stock), fix it there. Otherwise, ask Claude to look at it.');
   } else {
-    lines.push(`Sent to Gelato${afterRetry ? ' (after an earlier failure)' : ''}: ${gelatoId}`,
-      draft ? 'Gelato orders are still DRAFTS: nothing is printed or charged until go-live.' : 'Gelato will print and ship it.');
+    lines.push(`Sent to Spreadconnect${afterRetry ? ' (after an earlier failure)' : ''}: order ${printId}`,
+      draft ? 'Print orders are still DRAFTS (state NEW): nothing is printed or charged until go-live.' : 'Spreadconnect will print and ship it.');
   }
   return {
-    subject: error ? `ACTION NEEDED: SP076 nº ${n} paid, but Gelato refused it`
+    subject: error ? `ACTION NEEDED: SP076 nº ${n} paid, but Spreadconnect refused it`
       : `SP076 sold: ${rows.map(r => `nº ${pad(r.edition)} (${r.size})`).join(', ')}`,
     text: lines.join('\n'), replyTo: order.email || null, id: `sale-${order.reference}${error ? '-err' : ''}`,
   };
@@ -371,74 +391,57 @@ async function alertOwner(env, mail) {
   }
 }
 
-/* ------------------------------------------------------------------ Gelato */
+/* ------------------------------------------------------------------ Spreadconnect webhook */
 
-// One Gelato order for a whole checkout. rows: the order's hoodies (same address and reference).
-async function createGelatoOrder(rows, env) {
-  const order = rows[0];
-  const products = JSON.parse(env.GELATO_PRODUCTS || '{}');
-  const items = [];
-  for (const r of rows) {
-    const productUid = products[r.size];
-    if (!productUid) throw new Error(`No Gelato product UID set for size ${r.size} (GELATO_PRODUCTS).`);
-    items.push({ itemReferenceId: `${order.reference}-${pad(r.edition)}`, productUid, quantity: 1, files: [
-      { type: env.GELATO_FRONT_FILE_TYPE || 'default', url: await signedFileUrl(env, `front/SP076-${pad(r.edition)}-front.png`) },
-      { type: env.GELATO_BACK_FILE_TYPE || 'back', url: await signedFileUrl(env, `back/SP076-${pad(r.edition)}-back.png`) },
-    ] });
-  }
-  const addr = JSON.parse(order.address_json || '{}');
-  const [firstName, ...rest] = String(order.name || '').trim().split(/\s+/);
-  const body = {
-    orderType: env.GELATO_ORDER_TYPE || 'draft',
-    orderReferenceId: order.reference,
-    customerReferenceId: order.email || order.reference,
-    currency: (order.currency || env.CURRENCY).toUpperCase(),
-    items,
-    shippingAddress: {
-      firstName: firstName || 'Customer', lastName: rest.join(' ') || '-',
-      addressLine1: addr.line1 || '', addressLine2: addr.line2 || '',
-      city: addr.city || '', postCode: addr.postal_code || '', state: addr.state || '',
-      country: addr.country || '', email: order.email || '', phone: order.phone || '',
-    },
-  };
-  if (env.GELATO_SHIPMENT_METHOD) body.shipmentMethodUid = env.GELATO_SHIPMENT_METHOD;
-  // Gelato has no field for the print method (support, 30.11.26), so we ask in the order's metadata
-  // (max 100 characters per value). Not a customer note: those get printed on the packing insert.
-  body.metadata = [
-    { key: 'print_method_request', value: 'Please print DTG on front and back. We prefer to wait over DTF.' },
-    { key: 'edition', value: `SP076 ${rows.map(r => r.edition === TEST_EDITION ? '00/00 (test, 101)' : of100(r.edition)).join(', ')}`.slice(0, 100) },
-  ];
-  const res = await fetch(env.GELATO_API_URL || 'https://order.gelatoapis.com/v4/orders', {   // override only for local testing
-    method: 'POST', headers: { 'X-API-KEY': env.GELATO_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
-  const out = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Gelato ${res.status}: ${JSON.stringify(out).slice(0, 300)}`);
-  return out;
-}
+// Spreadconnect calls https://api.sp076.com/api/spreadconnect/webhook for the subscribed events
+// (scripts/spreadconnect-subscribe.mjs). It wants a 202 with "[accepted]" within 8 seconds, or it sends again.
+const accepted = () => new Response('[accepted]', { status: 202 });
 
-async function gelatoWebhook(request, url, env) {
-  // Gelato calls https://<worker>/api/gelato/webhook?token=<GELATO_WEBHOOK_TOKEN>
-  if (!env.GELATO_WEBHOOK_TOKEN || !timingSafeEqual(url.searchParams.get('token') || '', env.GELATO_WEBHOOK_TOKEN)) {
-    return new Response('Forbidden', { status: 403 });
+async function spreadconnectWebhook(request, env, ctx) {
+  const raw = await request.text();
+  if (!(await verifySignature(raw, request.headers.get('X-SPRD-SIGNATURE'), env.SPREADCONNECT_WEBHOOK_SECRET))) {
+    return new Response('Bad signature', { status: 401 });
   }
-  const e = await request.json().catch(() => ({}));
-  const ref = e.orderReferenceId, gid = e.orderId;
-  // A crate of several hoodies is several rows sharing one reference and one Gelato order.
-  const { results: rows } = await env.DB.prepare(`SELECT * FROM orders WHERE reference = ? OR gelato_order_id = ? ORDER BY rowid`).bind(ref || '', gid || '').all();
+  let e;
+  try { e = JSON.parse(raw); } catch { return accepted(); }
+  const ev = readEvent(e);
+  // A crate of several hoodies is several rows sharing one reference and one Spreadconnect order.
+  const { results: rows } = await env.DB.prepare(`SELECT * FROM orders WHERE reference = ? OR gelato_order_id = ? ORDER BY rowid`)
+    .bind(ev.ref || '', ev.orderId || '').all();
   const order = rows[0];
-  if (!order) return new Response('unknown order');      // 200 so Gelato doesn't keep retrying
+  if (!order) { console.log('Spreadconnect event for an unknown order', ev.type, ev.ref, ev.orderId); return accepted(); }
   const ids = rows.map(r => r.id), inIds = `id IN (${ids.map(() => '?').join(',')})`;
-  if (e.fulfillmentStatus) await env.DB.prepare(`UPDATE orders SET gelato_status = ? WHERE ${inIds}`).bind(e.fulfillmentStatus, ...ids).run();
-  const trackingUrl = e.trackingUrl || (e.items && e.items[0] && e.items[0].fulfillments && e.items[0].fulfillments[0] && e.items[0].fulfillments[0].trackingUrl);
-  const trackingCode = e.trackingCode || (e.items && e.items[0] && e.items[0].fulfillments && e.items[0].fulfillments[0] && e.items[0].fulfillments[0].trackingCode);
-  if (trackingUrl || trackingCode) {
-    await env.DB.prepare(`UPDATE orders SET tracking_url = ?, tracking_code = ? WHERE ${inIds}`).bind(trackingUrl || null, trackingCode || null, ...ids).run();
+  const setStatus = st => env.DB.prepare(`UPDATE orders SET gelato_status = ? WHERE ${inIds}`).bind(st, ...ids).run();
+
+  if (ev.type === 'Shipment.sent') {
+    await setStatus('SENT');
+    const { url: trackingUrl, code: trackingCode } = ev.tracking;
+    await env.DB.prepare(`UPDATE orders SET tracking_url = ?, tracking_code = ? WHERE ${inIds}`).bind(trackingUrl, trackingCode, ...ids).run();
     if (!order.shipped_email_at && order.email) {
       const sent = await sendShippedEmail(env, rows, trackingUrl, trackingCode);
       if (sent) await env.DB.prepare(`UPDATE orders SET shipped_email_at = ? WHERE ${inIds}`).bind(now(), ...ids).run();
     }
+  } else if (ev.type === 'Order.processed') {
+    if (order.gelato_status !== 'SENT') await setStatus('PROCESSED');
+  } else if (ev.type === 'Order.cancelled' || ev.type === 'Order.needs-action') {
+    const cancelled = ev.type === 'Order.cancelled';
+    await setStatus(cancelled ? 'CANCELLED' : 'NEEDS_ACTION');
+    later(ctx, alertOwner(env, {
+      subject: `ACTION NEEDED: Spreadconnect ${cancelled ? 'cancelled' : 'needs you for'} ${order.reference}`,
+      id: `sc-${cancelled ? 'cancel' : 'action'}-${order.reference}`,
+      text: [
+        cancelled ? 'Spreadconnect cancelled this paid order. Nothing will be printed or shipped.'
+          : 'Spreadconnect stopped this order until something is fixed.',
+        ...(ev.reason ? [`Reason: ${ev.reason}`] : []), '',
+        ...rows.map(r => `nº ${of100(r.edition)}, size ${r.size}`),
+        `Order ${order.reference} (Spreadconnect ${order.gelato_order_id || ev.orderId || '?'})`,
+        `Customer: ${order.name || '-'} <${order.email || 'no email'}>`, '',
+        cancelled ? 'Refund the customer in Stripe, or place the order again.' : 'Log in to Spreadconnect and look at the order.',
+      ].join('\n'),
+      replyTo: order.email || null,
+    }));
   }
-  return new Response('ok');
+  return accepted();
 }
 
 async function sendShippedEmail(env, rows, trackingUrl, trackingCode) {
@@ -549,7 +552,7 @@ async function printFile(url, env) {
   if (!env.FILE_SIGNING_SECRET) return new Response('Print files are not set up yet', { status: 503 });
   const key = decodeURIComponent(url.pathname.slice('/files/'.length));
   const exp = Number(url.searchParams.get('exp')), sig = url.searchParams.get('sig') || '';
-  if (!/^(front|back)\/SP076-\d{3}-(front|back)\.png$/.test(key) || !exp || exp < now()) return new Response('Link expired', { status: 403 });
+  if (!/^(spreadconnect\/)?(front|back)\/SP076-\d{3}-(front|back)\.png$/.test(key) || !exp || exp < now()) return new Response('Link expired', { status: 403 });
   if (!timingSafeEqual(sig, await hmacHex(env.FILE_SIGNING_SECRET, `${key}:${exp}`))) return new Response('Forbidden', { status: 403 });
   // Files ship with the Worker as private assets; an R2 bucket bound as PRINTS is used instead if present.
   let body;

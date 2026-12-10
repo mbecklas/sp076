@@ -21,7 +21,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "prints" / "spreadconnect"
 DPI = 300
 AREA = {"front": (389.7, 280.3), "back": (389.7, 489.8)}   # mm
-MAX = (350.0, 450.0)                                        # DD print limit, mm
+MAX = (349.5, 449.5)   # DD print limit is 350 x 450 mm; Spreadconnect rounds up, so stay 0.5 mm under
 MM = 25.4 / DPI                                             # mm per pixel
 
 

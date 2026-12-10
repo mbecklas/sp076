@@ -528,7 +528,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
     <header class="top">
       <div class="mark"><span class="logo-mark" aria-hidden="true"></span><h1 class="word"><i aria-hidden="true"></i><span class="sr">SP076</span></h1></div>
       <div class="top-mid">
-        <div>archive 01<br><span>relaxed hoodie</span></div>
+        <div>archive 01<br><span>premium hoodie</span></div>
         <div class="opt">102 pieces<br><span>102 different prints</span></div>
         <div class="opt">released<br><span>20.11.26</span></div>
       </div>
@@ -568,8 +568,8 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
         <span id="likeLbl">big up this one</span>
       </button>
       <dl class="specs">
-        <dt>cloth</dt><dd>320gsm fleece, 80% cotton, 20% polyester</dd>
-        <dt>cut</dt><dd>relaxed fit, dropped shoulder, no drawcord</dd>
+        <dt>cloth</dt><dd>280gsm, soft brushed inside, 80% cotton, 20% polyester</dd>
+        <dt>cut</dt><dd>regular fit, drawcord, kangaroo pocket</dd>
         <dt>print</dt><dd id="printDesc">contour, drawn from the serial</dd>
         <dt>made</dt><dd>printed to order, front and back</dd>
         <dt>run</dt><dd>102 pieces. no repress.</dd>
@@ -674,7 +674,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       </div>
       <div id="confirm" hidden>
         <div class="receipt">
-          <div class="c"><b>SP076</b><br>archive 01, relaxed hoodie</div>
+          <div class="c"><b>SP076</b><br>archive 01, premium hoodie</div>
           <hr>
           <div class="r"><span>Order</span><span id="rId">SP076-042-0000</span></div>
           <div class="r"><span>Date</span><span id="rDate">--</span></div>
@@ -1403,7 +1403,7 @@ function drawBackPrint(ed) {
     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
   }
   const cmPerUnit = 38.21 / REF_BOX.back;   // the back box's real width, as in render-prints.html
-  const k = x1 < 0 ? 1 : Math.min(1, 35 / ((x1 - x0 + 1) * cmPerUnit), 45 / ((y1 - y0 + 1) * cmPerUnit));
+  const k = x1 < 0 ? 1 : Math.min(1, 34.95 / ((x1 - x0 + 1) * cmPerUnit), 44.95 / ((y1 - y0 + 1) * cmPerUnit));
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k); ctx.translate(-cx, -cy);
   drawAtPrintScale(ctx, 'back', ed, () => drawBackArt(ctx, ed, cityImage(ed), false));

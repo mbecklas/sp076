@@ -149,6 +149,7 @@ body.loud .likefx .lword{background:var(--l2);color:var(--paper)}
 .size{height:44px;border:2px solid var(--ink);font:700 15px var(--sans);background:var(--paper)}
 .size:hover{background:var(--soft)}
 .size[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.size.out,.size.out:hover{background:transparent;color:var(--grey);border-style:dashed;text-decoration:line-through;cursor:not-allowed}
 .sizes.need{animation:need .45s}
 @keyframes need{25%,75%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
 .need-note{font-size:28px;line-height:1;color:var(--red);margin:0 0 8px}
@@ -341,6 +342,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 .ci .csz button{width:32px;height:26px;border:1.5px solid #000;font:700 11px var(--sans)}
 .ci .csz button:hover{background:#ECEBE7}
 .ci .csz button[aria-pressed="true"]{background:#000;color:#fff}
+.ci .csz button.out{background:transparent;color:#6E6C67;border-style:dashed;text-decoration:line-through;cursor:not-allowed}
 .ci .cp{display:flex;flex-direction:column;align-items:flex-end;gap:10px;font:700 15px var(--sans)}
 .ci .out{font:400 12px var(--sans);color:#6E6C67;text-decoration:underline;text-underline-offset:2px}
 .ci .out:hover{color:#D7261E}
@@ -1954,8 +1956,18 @@ $('#prev').addEventListener('click', () => stepEdition(-1));
 $('#next').addEventListener('click', () => stepEdition(1));
 $$('.vbtn').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 
+// Sizes the printer has run out of (live shop: /api/editions -> soldOutSizes). Crossed out, can't be picked.
+let SOLD_OUT = new Set();
+function renderSizes() {
+  $$('.size').forEach(b => {
+    const out = SOLD_OUT.has(b.dataset.size);
+    b.classList.toggle('out', out); b.setAttribute('aria-disabled', out); b.title = out ? 'Sold out at our printer for now' : '';
+  });
+  if (state.size && SOLD_OUT.has(state.size)) { state.size = null; $$('.size').forEach(x => x.setAttribute('aria-pressed', false)); }
+}
 $('#sizes').addEventListener('click', e => {
   const b = e.target.closest('.size'); if (!b) return;
+  if (b.classList.contains('out')) { $('#needNote').textContent = `size ${b.dataset.size} is sold out for now`; return; }
   state.size = b.dataset.size; $$('.size').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#needNote').textContent = '';
 });
 
@@ -2039,7 +2051,7 @@ function renderCrate() {
     li.innerHTML = `<canvas width="152" height="152" title="Look at nº ${edShort(it.ed)}"></canvas>
       <div><div class="cat2">SP076-${edShort(it.ed)}${city ? `, ${city.name} edition` : SPECIAL[it.ed] ? ', test piece' : ''}</div>
         <div class="num" title="Look at nº ${edShort(it.ed)}">nº ${edShort(it.ed)}${tag ? `<span class="hand-ink">${tag}</span>` : ''}</div>
-        <div class="csz" role="group" aria-label="Size for nº ${edShort(it.ed)}">${SIZES.map(z => `<button type="button" data-size="${z}" aria-pressed="${z === it.size}">${z}</button>`).join('')}</div>
+        <div class="csz" role="group" aria-label="Size for nº ${edShort(it.ed)}">${SIZES.map(z => `<button type="button" data-size="${z}" aria-pressed="${z === it.size}"${SOLD_OUT.has(z) ? ' class="out" aria-disabled="true" title="Sold out for now"' : ''}>${z}</button>`).join('')}</div>
         ${got ? `<div class="got-note">acquired ✓ it’s yours<small>your code and receipt are in your email.</small></div>`
           : checking ? `<div class="got-note">checking your payment…</div>`
           : gone ? `<div class="gone-note">${held ? 'someone’s checking it out right now' : 'gone, someone got it first'}</div>` : ''}</div>
@@ -2062,7 +2074,7 @@ $('#crateList').addEventListener('click', e => {
   const ed = +li.dataset.ed, it = crate.find(c => c.ed === ed); if (!it) return;
   if (e.target.closest('[data-out]')) { crate = crate.filter(c => c !== it); $('#crateNote').textContent = ''; saveCrate(); renderCrate(); renderUI(false); return; }
   const b = e.target.closest('.csz button');
-  if (b) { it.size = b.dataset.size; saveCrate(); renderCrate(); return; }
+  if (b) { if (!b.classList.contains('out')) { it.size = b.dataset.size; saveCrate(); renderCrate(); } return; }
   if (e.target.closest('canvas, .num')) { openCrate(false); setEdition(ed); }
 });
 window.addEventListener('storage', e => { if (e.key === CRATE_KEY) { crate = loadCrate(); renderCrate(); renderUI(false); } });   // another tab changed it
@@ -2259,6 +2271,7 @@ async function loadStock() {
     const d = await api('/api/editions');
     state.sold = new Set(d.sold); state.held = new Set(d.held);
     if (d.pricing && d.pricing.price) SHOP = d.pricing;
+    SOLD_OUT = new Set(d.soldOutSizes || []); renderSizes(); renderCrate();
     renderShip(); renderUI(false); redrawGarment();
     checkPending();
   } catch (err) { console.warn('Stock not loaded:', err.message); }

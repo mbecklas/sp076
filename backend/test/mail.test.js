@@ -80,7 +80,7 @@ test('thank-you email: name, number, code, picture, order and next steps', () =>
   assert.match(m.text, /SP076-045-ABCD · 64\.00 EUR/);
   assert.match(m.html, /https:\/\/sp076\.com\/mail\/SP076-045\.png/);
   assert.match(m.html, />m45k7qx</);
-  assert.match(m.html, /another email with tracking/);
+  assert.match(m.html, /another email when it leaves the printer/);
 });
 
 test('thank-you email for a crate lists every number with its own code', () => {
@@ -94,6 +94,13 @@ test('thank-you email for a crate lists every number with its own code', () => {
 test('names and codes are escaped in the html', () => {
   const m = thanksEmail([{ ...rows[0], name: '<script>x</script>' }], env);
   assert.doesNotMatch(m.html, /<script>/);
+});
+
+test('shipped email without any tracking says so, never "null"', () => {
+  const m = shippedEmail(rows, env, { trackingUrl: null, trackingCode: null });
+  assert.doesNotMatch(m.text + m.html, /null|undefined/);
+  assert.match(m.text, /no tracking link/);
+  assert.match(m.html, /no tracking link/);
 });
 
 test('shipped email: tracking link and code', () => {

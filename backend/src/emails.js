@@ -54,7 +54,7 @@ function thanksEmail(rows, env) {
     'soon it will unlock things on sp076.com that only the owner can see.', '',
     'what happens now:',
     '1. we print it for you (usually 2 to 5 working days).',
-    '2. it ships straight to your door. you get another email with tracking.', '',
+    '2. it ships straight to your door. you get another email when it leaves the printer.', '',
     'care: wash it inside out, cold (30°), and never iron on the print.', '',
     `order ${o.reference}${o.amount_total != null ? ` · ${money(o.amount_total, o.currency)}` : ''}`, '',
     'sp076',
@@ -78,7 +78,7 @@ function thanksEmail(rows, env) {
            : `you just took <b>${esc(nums[0])}</b> out of the archive. it's the only one: nobody else will ever wear this print.`),
     pieces,
     p(`keep your code. it belongs to the number, and only you have it. soon it will unlock things on sp076.com that only the owner can see.`),
-    p(`<b>what happens now</b><br>1. we print it for you (usually 2 to 5 working days).<br>2. it ships straight to your door. you get another email with tracking.`),
+    p(`<b>what happens now</b><br>1. we print it for you (usually 2 to 5 working days).<br>2. it ships straight to your door. you get another email when it leaves the printer.`),
     p(`<b>care</b><br>wash it inside out, cold (30°), and never iron on the print.`, 'color:#bdb9b0;'),
     p(`order ${esc(o.reference)}${o.amount_total != null ? ` · ${esc(money(o.amount_total, o.currency))}` : ''}`, 'font-size:13px;color:#8d8a83;'),
   ].join(''));
@@ -90,7 +90,9 @@ function shippedEmail(rows, env, { trackingUrl, trackingCode }) {
   const o = rows[0], many = rows.length > 1, hi = firstName(o.name);
   const nums = rows.map(r => `nº ${label(r.edition)}`).join(', ');
   const subject = many ? `${nums} are on their way` : `${nums} is on its way`;
-  const track = trackingUrl ? `track it: ${trackingUrl}` : `tracking code: ${trackingCode}`;
+  // Standard shipping can go as letter post with no tracking at all; then say so instead of "tracking code: null".
+  const track = trackingUrl ? `track it: ${trackingUrl}` : trackingCode ? `tracking code: ${trackingCode}`
+    : 'it goes by standard post, so there is no tracking link. it usually arrives within a week.';
   const text = [
     `${hi ? `${hi}, ` : ''}it's printed and it's moving.`, '',
     `${nums} left the printer and ${many ? 'are' : 'is'} on the way to you.`, '',
@@ -103,6 +105,7 @@ function shippedEmail(rows, env, { trackingUrl, trackingCode }) {
     p(`<b>${esc(nums)}</b> left the printer and ${many ? 'are' : 'is'} on the way to you.`),
     trackingUrl ? p(`<a href="${esc(trackingUrl)}" style="display:inline-block;padding:12px 20px;background:#E8E4DA;color:#0b0b0b;text-decoration:none;font-weight:700;">track your parcel</a>`) : '',
     trackingCode ? p(`tracking code: <span style="font-family:'Courier New',monospace;">${esc(trackingCode)}</span>`, 'font-size:14px;') : '',
+    !trackingUrl && !trackingCode ? p('it goes by standard post, so there is no tracking link. it usually arrives within a week.') : '',
     p(`<b>care</b><br>wash it inside out, cold (30°), and never iron on the print.`, 'color:#bdb9b0;'),
     p(`order ${esc(o.reference)}`, 'font-size:13px;color:#8d8a83;'),
   ].join(''));

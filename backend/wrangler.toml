@@ -21,7 +21,7 @@ ALLOWED_ORIGINS = "https://sp076.com,http://localhost:5174"
 WORKER_URL = "https://api.sp076.com"
 PRICE_CENTS = "6000"
 CURRENCY = "eur"
-# Tracked shipping in two zones. The buyer ticks one on the site ("EU + UK" or "other"), and Stripe's
+# Shipping in two zones. The buyer ticks one on the site ("EU + UK" or "other"), and Stripe's
 # address form then only offers that zone's countries, so the price always matches the address.
 SHIPPING_EU_CENTS = "400"
 SHIPPING_WORLD_CENTS = "1000"
@@ -38,8 +38,10 @@ SPREADCONNECT_APPEARANCE = "2"
 SPREADCONNECT_SIZES = '{"S":2,"M":3,"L":4,"XL":5}'
 # Where each print sits differs per number: ../prints/spreadconnect/positions.json (mm from the print
 # area's top-left; front area 389.7 x 280.3, back 389.7 x 489.8; DD prints max 350 x 450 mm).
-# Shipping type id to use (from GET /orders/{id}/shippingTypes). Empty = the cheapest one offered.
-SPREADCONNECT_SHIPPING_TYPE = ""
+# Shipping type id (from GET /orders/{id}/shippingTypes). "1" = Standard (the owner's choice, 10.12.26):
+# cheapest, tracking not guaranteed, may go as letter post. 23 = Premium (UPS, tracked), 19 = Express.
+# If the id isn't offered for an address, the cheapest offered type is used.
+SPREADCONNECT_SHIPPING_TYPE = "1"
 # Customer emails (thank-you with the unlock code, shipped with tracking) go out from this Gmail account,
 # logged in with a Google App Password in the secret GMAIL_APP_PASSWORD. Without that secret, no customer emails.
 GMAIL_USER = "sp076.movement@gmail.com"

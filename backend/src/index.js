@@ -180,7 +180,7 @@ async function createCheckoutSession(env, items, hold, t, zone) {
       // Only the zone's countries can be picked, so the shipping price always fits the address.
       // Shipping is charged once per order, however many hoodies are in it (they go in one parcel).
       shipping_address_collection: { allowed_countries: ship.countries },
-      shipping_options: [{ shipping_rate_data: { type: 'fixed_amount', display_name: 'Tracked shipping', fixed_amount: { amount: ship.cents, currency: env.CURRENCY } } }],
+      shipping_options: [{ shipping_rate_data: { type: 'fixed_amount', display_name: 'Shipping', fixed_amount: { amount: ship.cents, currency: env.CURRENCY } } }],
       phone_number_collection: { enabled: true },   // couriers need a phone number
       metadata: { items: itemsMeta(items), hold, zone },
       payment_intent_data: { metadata: { items: itemsMeta(items) } },
@@ -280,6 +280,9 @@ async function recordPaidOrder(session, env, ctx) {
     const id = await createOrder([{ ...items[0], reference, ...who, amount_total: session.amount_total, currency: session.currency }],
       env, key => signedFileUrl(env, key));
     console.log('Test hoodie Spreadconnect draft', id, reference);
+    // The owner gets the sale email too (marked TEST), so the Spreadconnect id is at hand: test orders aren't stored.
+    const alert = saleAlert([{ ...items[0], reference, ...who, amount_total: session.amount_total, currency: session.currency }], env, { printId: id });
+    later(ctx, alertOwner(env, { ...alert, subject: `TEST ${alert.subject}` }));
     // the owner sees the real customer email; the code is a sample and is not stored
     const sample = [{ ...items[0], reference, ...who, amount_total: session.amount_total, currency: session.currency, unlock_code: unlockCode(items[0].edition) }];
     later(ctx, sendMail(env, { to: who.email, ...thanksEmail(sample, env) }));

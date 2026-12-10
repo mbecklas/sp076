@@ -17,3 +17,6 @@ b{font-weight:600}
 a{color:var(--ink);text-underline-offset:2px}
 a:hover{color:var(--red)}
 @media (max-width:520px){h1{font-size:48px}.hand{font-size:28px}}
+.sizes{border-collapse:collapse;margin:0 0 18px;font-size:15px}
+.sizes th,.sizes td{padding:6px 18px 6px 0;text-align:left;border-bottom:1px solid rgba(0,0,0,.15)}
+.sizes td{font-variant-numeric:tabular-nums}

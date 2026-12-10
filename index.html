@@ -603,7 +603,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
         </div>
         <div class="need-note hand-ink" id="needNote"></div>
         <button class="cta" id="cta"><span id="ctaLbl">add nº 076 to crate</span></button>
-        <p class="small" id="shipNote">printed to order, tracked shipping.</p>
+        <p class="small" id="shipNote">printed to order, then shipped.</p>
         <button class="ask" type="button" data-note>questions? write to us</button>
       </div>
     </aside>
@@ -644,7 +644,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
     <div class="dbody">
       <div id="checkout">
         <div id="oItems"></div>
-        <div class="line-item"><span>Tracked shipping</span><span id="oShip">€4.00</span></div>
+        <div class="line-item"><span>Shipping</span><span id="oShip">€4.00</span></div>
         <div class="line-item total"><span>Total</span><span id="oTotal">€64.00</span></div>
         <form id="form" novalidate>
           <fieldset>
@@ -707,7 +707,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
           </div>
         </fieldset>
         <div class="line-item"><span id="cItems">1 hoodie</span><span id="cSub">€60.00</span></div>
-        <div class="line-item"><span>Tracked shipping, one parcel</span><span id="cShip">€4.00</span></div>
+        <div class="line-item"><span>Shipping, one parcel</span><span id="cShip">€4.00</span></div>
         <div class="line-item total"><span>Total</span><span id="cTotal">€64.00</span></div>
         <div class="need-note hand-ink" id="crateNote"></div>
         <button class="submit" id="crateGo" type="button"><span id="crateGoLbl">check out</span></button>
@@ -1410,8 +1410,9 @@ function drawBackPrint(ed) {
   ctx.restore();
   backPrint.t.needsUpdate = true;
 }
-// Production print file for one edition: a transparent PNG exactly the size of Gelato's print area,
-// so Gelato prints it 1:1 instead of resizing and re-centring it. Used by tools/render-prints.html.
+// Production print file for one edition: a transparent PNG the size of the print area in layout.
+// Used by tools/render-prints.html (?target=spreadconnect for the files orders use; the default is the
+// old Gelato layout, kept for reference).
 // layout = { dpi, wCm, hCm, artWCm, cxCm, cyCm }: the artwork's box (see PRINT_BOX) is drawn artWCm wide,
 // centred on (cxCm, cyCm) measured from the area's top-left corner as you look at the garment.
 // Waits for fonts and the drawing first.

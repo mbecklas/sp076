@@ -29,7 +29,8 @@ SHIPPING_WORLD_CENTS = "1000"
 SHIP_COUNTRIES_EU = "AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE,GB"
 # Zone 2, "other": every other country the shop ships to. Edit freely; outside the EU the buyer may pay import fees.
 # Spreadconnect's EU facility can't ship to AR, AU, CH, LI, MD, NO, UA, US, ZA (help centre, 10.12.26), so they're left out.
-SHIP_COUNTRIES_WORLD = "IS,AD,MC,SM,RS,BA,ME,MK,AL,GE,TR,IL,AE,SA,QA,KW,BH,OM,CA,MX,BR,CL,CO,PE,UY,NZ,JP,KR,SG,HK,TW,MY,TH,PH,ID,VN,IN,MA"
+# CA, BR, CL, NZ, KR, SG, TW are left out too: missing from Spreadconnect's EU delivery calculator, so unconfirmed.
+SHIP_COUNTRIES_WORLD = "IS,AD,MC,SM,RS,BA,ME,MK,AL,GE,TR,IL,AE,SA,QA,KW,BH,OM,MX,CO,PE,UY,JP,HK,MY,TH,PH,ID,VN,IN,MA"
 # Print on demand: Spreadconnect (api.spreadconnect.app). "draft" = orders wait in Spreadconnect as NEW and
 # are never printed or charged. Switch to "live" at go-live: orders are then confirmed and printed.
 PRINT_ORDERS = "draft"

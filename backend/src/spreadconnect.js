@@ -83,6 +83,7 @@ export function orderBody(rows, env, urls, positions) {
     state: 'NEW',                       // confirmed separately, and only when PRINT_ORDERS is "live"
     email: order.email || '',
     phone: order.phone || '',           // required; Stripe Checkout asks for it
+    orderItems: [],                     // required even when empty (400 "must not be null" without it)
     oneTimeItems: rows.map(r => {
       const sizeId = Number(sizes[r.size]);
       if (!sizeId) throw new Error(`No Spreadconnect size id for ${r.size} (SPREADCONNECT_SIZES).`);

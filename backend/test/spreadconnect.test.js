@@ -23,6 +23,7 @@ test('order body: one item per hoodie, positions, sizes, prices and address', ()
   assert.equal(b.externalOrderReference, 'SP076-042-ABCD');
   assert.equal(b.state, 'NEW');
   assert.equal(b.phone, '+351900000000');
+  assert.deepEqual(b.orderItems, []);       // Spreadconnect refuses the order without it
   assert.equal(b.oneTimeItems.length, 2);
   const [a, c] = b.oneTimeItems;
   assert.equal(a.externalOrderItemReference, 'SP076-042-ABCD-042');

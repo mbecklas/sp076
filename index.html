@@ -353,6 +353,22 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
 .ci.got .csz{display:none}
 .ci .got-note{margin-top:6px;font:400 25px/1 var(--hand);color:var(--blue);-webkit-text-stroke:.8px currentColor;transform:rotate(-2deg);transform-origin:left}
 .ci .got-note small{display:block;font:400 12px/1.4 var(--sans);-webkit-text-stroke:0;color:#000;transform:rotate(2deg);margin-top:4px}
+/* the printer's own mockup of each hoodie (Spreadconnect), front and back */
+.ci .mock{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:-2px}
+.ci .mock span{white-space:nowrap;font:400 22px/1 var(--hand);color:var(--blue);-webkit-text-stroke:.6px currentColor;transform:rotate(-3deg);margin-right:2px}
+.ci .mock button{width:64px;height:64px;padding:0;border:1.5px solid #000;background:#E9E9E9;overflow:hidden}
+.ci .mock button:hover{outline:2.5px solid #D7261E;outline-offset:1px}
+.ci .mock img{width:100%;height:100%;object-fit:cover;display:block}
+.ci .mock small{font:400 11px/1.3 var(--sans);color:#6E6C67;max-width:12ch}
+.ci.gone .mock{display:none}
+.mockbox{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px}
+.mockbox[hidden]{display:none}
+.mockbox figure{position:relative;background:#E9E9E9;border:3px solid #000;width:min(640px,92vw)}
+.mockbox img{width:100%;aspect-ratio:1;display:block}
+.mockbox figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#fff;border-top:3px solid #000;font:700 14px var(--sans)}
+.mockbox figcaption div{display:flex;gap:6px}
+.mockbox figcaption button{height:32px;padding:0 12px;border:2px solid #000;background:#fff;font:700 13px var(--sans)}
+.mockbox figcaption button[aria-pressed="true"]{background:#000;color:#fff}
 .crate-empty{padding:46px 0 8px;text-align:center}
 .crate-empty p{font-size:46px;line-height:.95;transform:rotate(-3deg)}
 .crate-foot{margin-top:22px}
@@ -692,6 +708,10 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
     </div>
   </aside>
 
+  <!-- printer's mockup, big (opened from the crate) -->
+  <div class="mockbox" id="mockBox" hidden role="dialog" aria-modal="true" aria-label="How your hoodie will print">
+    <figure><img id="mockImg" alt=""><figcaption><span id="mockCap">nº 042</span><div><button type="button" data-v="1">front</button><button type="button" data-v="2">back</button><button type="button" id="mockClose">close</button></div></figcaption></figure>
+  </div>
   <!-- the crate (cart) -->
   <aside class="drawer crate" id="crateDrawer" role="dialog" aria-modal="true" aria-labelledby="cTitle">
     <div class="dhead"><h2 id="cTitle">your crate<span class="hand-ink" id="cCount"></span></h2><button class="close" id="closeCrate">close</button></div>
@@ -2056,8 +2076,10 @@ function renderCrate() {
         ${got ? `<div class="got-note">acquired ✓ it’s yours<small>your code and receipt are in your email.</small></div>`
           : checking ? `<div class="got-note">checking your payment…</div>`
           : gone ? `<div class="gone-note">${held ? 'someone’s checking it out right now' : 'gone, someone got it first'}</div>` : ''}</div>
-      <div class="cp"><span>${gone || got ? '' : money(SHOP.price)}</span><button class="out" type="button" data-out aria-label="Take nº ${edShort(it.ed)} out of the crate">take out</button></div>`;
+      <div class="cp"><span>${gone || got ? '' : money(SHOP.price)}</span><button class="out" type="button" data-out aria-label="Take nº ${edShort(it.ed)} out of the crate">take out</button></div>
+      ${MOCKUPS[it.ed] ? `<div class="mock"><span>how it’ll print</span>${[1, 2].map(v => `<button type="button" data-mock="${v}" aria-label="${v === 1 ? 'Front' : 'Back'} of nº ${edShort(it.ed)} as printed"><img src="${mockUrl(it.ed, v, 160)}" alt=""></button>`).join('')}<small>the printer’s mockup, black hoodie</small></div>` : ''}`;
     list.appendChild(li);
+    li.querySelectorAll('.mock img').forEach(im => im.addEventListener('error', () => im.closest('.mock')?.remove()));   // mockup gone: hide the row
     if (!drawPrintThumb(li.querySelector('canvas').getContext('2d'), 152, it.ed)) loading = true;
   }
   if (loading) setTimeout(() => { if (state.crateOpen) renderCrate(); }, 400);   // art still loading
@@ -2076,7 +2098,26 @@ $('#crateList').addEventListener('click', e => {
   if (e.target.closest('[data-out]')) { crate = crate.filter(c => c !== it); $('#crateNote').textContent = ''; saveCrate(); renderCrate(); renderUI(false); return; }
   const b = e.target.closest('.csz button');
   if (b) { if (!b.classList.contains('out')) { it.size = b.dataset.size; saveCrate(); renderCrate(); } return; }
+  const m = e.target.closest('[data-mock]');
+  if (m) { openMock(ed, +m.dataset.mock); return; }
   if (e.target.closest('canvas, .num')) { openCrate(false); setEdition(ed); }
+});
+/* printer's mockups: Spreadconnect renders each number on the real black hoodie (preview products in our account) */
+const MOCKUPS = {0:"bc245d8c-8aa2-41d5-9440-dcc6e5d681db",1:"7905d39f-480c-4816-a32c-9acf056fa820",2:"073a75ef-164a-423a-a594-4739f01dd3e2",3:"d6f092d4-45a4-4925-a0f5-d4bf11043782",4:"52abfd6b-2231-4820-bf18-b34dad46e009",5:"e06a9954-22ac-4981-ade2-d8301a641ba2",6:"f51f0783-662d-4eb5-b17c-0e7f6ff1a227",7:"ae505a09-32a5-40ad-9ece-40b401be61bc",8:"9e6d814b-9532-4c93-a5bc-54b8073f719a",9:"80472a1e-1f21-44e1-bf2b-3e54b22504ca",10:"71616f58-97b2-4344-b898-bcc0a80fc214",11:"b89a1a1f-5697-4032-a8d5-225d55d0abf5",12:"38875839-ce54-415a-8b30-c65b9c5faa9c",13:"6ef32021-b6a2-43ef-87d9-b6012c497189",14:"063a8233-173d-4030-b41a-c3607d97cb8d",15:"d82c4203-a240-4f9c-a058-5ede723fc66f",16:"85ea8a39-8f75-4cc7-809c-ebd3ace5faf8",17:"9e4590af-e347-4095-b6db-923f19d84132",18:"5d9ca155-8a75-45e3-a25a-7c76bcab0bc8",19:"12a03a20-afef-4b8c-a89f-a231c8f6e16e",20:"42bf1cdc-426d-4c36-a527-234e1eb816ed",21:"bbb5829e-57d6-4a53-92bc-0a45d1fb0e5d",22:"5832b0cf-fdb3-487f-aca4-93d56378bd6b",23:"1958d815-e403-4577-931e-ab8f1a6604eb",24:"c4a49e42-3b64-4114-bede-9f1b4c47a3f9",25:"9b42d21c-5ca3-4e18-84e3-0be8c0007452",26:"be614cd7-5a31-45bf-bd1c-c38d685048c6",27:"01ef192a-636b-48f1-8abd-7a9596f5e4e5",28:"e6afde01-8ce0-45b1-8dcd-8855524fc236",29:"cba6e035-5b25-471b-b212-37f400d05158",30:"1e7a25b6-ab06-4d17-89f3-5084d44d08df",31:"3eede55b-fe69-477a-a03a-c1bc779aa0df",32:"fbcda4f2-a56a-4976-9e81-f428c8750684",33:"5d090a2d-6c21-4dd8-90dd-7dd1d784ae31",34:"d739be8f-c348-4417-bebb-eb1762bd21c7",35:"7eedfb20-b337-4f66-b5a6-fa527c34cf98",36:"ef27d9b1-cc71-4d0e-ace4-2957509cdb0c",37:"313aa548-e3d9-45ae-a5e3-808bd2d53a62",38:"ca3535fa-4ae3-4fc8-80c3-c3864cb83f81",39:"2aaa0779-cc54-4ccf-9f59-4aa21f48b891",40:"772618ca-6ac3-4107-8337-97ee72419af1",41:"19a18c6e-b8bb-4557-82d9-c2a3e123eb00",42:"fb534424-c0e7-4dde-869c-d0c5edbd13c6",43:"49bdf9a9-8f98-4e19-8dac-deb58103474e",44:"53aa14e6-3baf-4c14-b204-6025a3276fc1",45:"e57e3d7c-10ee-4de2-88ea-90f13d559dae",46:"5295baab-7950-4c39-bdde-7357325155bb",47:"409c8983-0cd8-468b-a644-bbe3903c8f7f",48:"fe09ff51-dc66-4772-a186-e6fcac790606",49:"a75f905c-006a-400a-bb49-4c5b0353aa07",50:"442d6285-d84b-4128-a3fe-b9471068d2e0",51:"a985155c-e92d-4351-b7f7-889ebfad05a8",52:"a617ec58-9e6e-4342-9e84-d5e6bc62e84e",53:"d7a28b55-1109-4297-8020-2b5c314551ac",54:"1f57d747-95fc-42dd-a128-0ce35baed884",55:"95e4a1f3-a5eb-4662-bace-aaa1d81f294e",56:"ae3c2dcb-203c-4ff3-bc41-e47612499e84",57:"43013391-9b73-4f99-a32f-fab607c6be2e",58:"9143e1cd-edbf-407a-8937-7658d58f387c",59:"acbee189-d249-4e4c-848b-8751054ae5d4",60:"6d30e7df-01d6-4093-83e0-46b198192854",61:"0161eb1e-19b6-421c-b270-ba5035ada498",62:"2e7f973b-3a7c-41e3-a313-ea7f64eb7e67",63:"1b0336d9-9f22-4713-b652-1680ac4b3a3e",64:"2deb000e-b08d-4f67-a405-268d1f2d2262",65:"d20cb3c7-41b6-410d-97cc-d1d682fddfe0",66:"f1903bac-fa67-46ee-bb60-24950b4f0d6d",67:"7b39bb17-58fd-44db-9c13-e04b0d84e312",68:"d61f05b2-7c30-48cb-b973-0b4ce3044b9d",69:"09bc66b7-4268-4733-a4a8-f26ce535d684",70:"f43f0800-3a79-4e3e-b594-37aee651de5c",71:"9af47a4a-8f0a-4f83-82bc-2dd265df1842",72:"132db18c-794d-42f9-b90c-0634d76d06bd",73:"dd31b59c-d4f6-4687-8c5b-c83e5002a5f3",74:"18ce2e6a-d0b6-4cc7-abb8-069468035049",75:"a5e8d849-f5e8-4c71-9ab2-39857abc36b3",76:"6bde0a65-e16f-45a0-9313-0c8fa8f3f006",77:"d3ac81f3-e301-4d4c-be9f-b09fd2d9121a",78:"3a556514-3286-40ab-825e-4f8f4d7776ec",79:"30bb1635-7971-4040-af22-0628895da438",80:"462c94c0-11f7-416b-9527-d32f458f2eac",81:"23e8782c-6123-4d0d-bb81-0a545a7c57b2",82:"aac536db-4157-4e81-8de0-86fa1bb9d256",83:"6cba4de2-bac2-416e-823d-fde2f67b41e8",84:"bb8e3c68-5b09-47fd-9c21-aae5bcfbe909",85:"b0b1a29d-b403-45de-9815-71052639b554",86:"3cb0db62-f475-4430-ad65-fc4e3d350838",87:"c3e1afdf-cfb0-4367-88b5-95eef59729f3",88:"556005b4-e796-4244-8a9b-765dc1a96c11",89:"ad7392a7-b3cf-41a1-93a2-69d049ee0c42",90:"6ba25fcd-04a2-4551-adcb-16668b6c826d",91:"19090cf8-bdb4-419e-bc8f-316ca0c11cf3",92:"132d888c-4e14-489a-a700-dd855f8329a0",93:"412ec3fd-cad3-4e0d-b6e2-012290ec3a2d",94:"9f8b7b34-6e09-4bad-9598-00151e111d85",95:"2068931f-2b21-419a-86b3-ece091b2f9d7",96:"5c008630-c38c-4bf6-9daf-8c66e4696a52",97:"c30fd2c2-4d0f-49a9-9eaf-c2207d4d90b8",98:"fa99c986-3aee-4660-8152-0480e4aa1736",99:"cf201f76-9e64-450c-b920-f7651e6ff0d4",100:"069a6ab7-231b-4592-bdcb-e212605be623",210:"50caff72-4781-46b5-ac30-55b18d423460",212:"45f95940-0b09-4078-bd27-fae22781e435"};
+const mockUrl = (ed, view, px) => `https://image.spreadshirtmedia.net/image-server/v1/products/${MOCKUPS[ed]}/views/${view},width=${px},height=${px},appearanceId=2,mediaType=png/1`;
+let mockEd = null;
+function openMock(ed, view) {
+  mockEd = ed; $('#mockBox').hidden = false;
+  $('#mockCap').textContent = `nº ${edShort(ed)}, ${view === 1 ? 'front' : 'back'}`;
+  $('#mockImg').src = mockUrl(ed, view, 1000); $('#mockImg').alt = `nº ${edShort(ed)} ${view === 1 ? 'front' : 'back'}, as the printer will print it`;
+  $$('#mockBox [data-v]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === view));
+  $('#mockClose').focus({ preventScroll: true });
+}
+const closeMock = () => { $('#mockBox').hidden = true; mockEd = null; };
+$('#mockBox').addEventListener('click', e => {
+  const v = e.target.closest('[data-v]');
+  if (v) openMock(mockEd, +v.dataset.v);
+  else if (e.target.id === 'mockClose' || e.target.id === 'mockBox') closeMock();
 });
 window.addEventListener('storage', e => { if (e.key === CRATE_KEY) { crate = loadCrate(); renderCrate(); renderUI(false); } });   // another tab changed it
 
@@ -2335,6 +2376,7 @@ if (API) {
 
 window.addEventListener('keydown', e => {
   if (e.target.matches('input, select, textarea')) return;
+  if (e.key === 'Escape' && !$('#mockBox').hidden) { closeMock(); return; }
   if (e.key === 'Escape') { if (state.bookOpen) openBook(false); else if (state.noteOpen) openNote(false); else if (state.drawerOpen) openDrawer(false); else if (state.crateOpen) openCrate(false); else if (state.sheetOpen) openSheet(false); else hideAdded(); return; }
   if (state.drawerOpen || state.noteOpen || state.crateOpen || state.bookOpen) return;
   if (e.key.toLowerCase() === 'c') { openCrate(true); return; }

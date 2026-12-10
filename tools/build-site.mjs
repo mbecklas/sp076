@@ -51,7 +51,7 @@ const csp = [
   `script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net ${hashes.join(' ')}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://image.spreadshirtmedia.net",   // printer's mockups in the crate
   "media-src 'self'",
   `connect-src 'self' data: blob: ${new URL(API).origin}`,
   "frame-ancestors 'none'",

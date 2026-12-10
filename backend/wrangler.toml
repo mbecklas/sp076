@@ -23,7 +23,7 @@ PRICE_CENTS = "6000"
 CURRENCY = "eur"
 # Shipping in two zones. The buyer ticks one on the site ("EU + UK" or "other"), and Stripe's
 # address form then only offers that zone's countries, so the price always matches the address.
-SHIPPING_EU_CENTS = "400"
+SHIPPING_EU_CENTS = "600"
 SHIPPING_WORLD_CENTS = "1000"
 # Zone 1: all 27 EU countries plus the UK (two-letter codes).
 SHIP_COUNTRIES_EU = "AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE,GB"

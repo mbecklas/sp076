@@ -1343,6 +1343,18 @@ function drawFit(ctx, im, cx, cy, bw, bh, bold) {
 }
 // The chest and back artwork, drawn in 512 px (chest) and 1024 px (back) design space.
 // forPrint = true is the production file: no simulated wear, solid ink.
+const PRINT_BOX = {   // the box each kind of artwork is fitted into, in design units: width and centre
+  front: { special: [320, 256, 190], new: [320, 256, 190], city: [360, 256, 185], contour: [300, 256, 190] },
+  back:  { special: [760, 512, 440], new: [700, 512, 440], city: [800, 512, 430], contour: [720, 512, 440] },
+};
+const printKind = ed => SPECIAL[ed] ? 'special' : NEW[ed] ? 'new' : CITY[ed] ? 'city' : 'contour';
+// The print files scale each kind's box to the same real width (render-prints.html), so the 3D textures do too:
+// every box is drawn REF_BOX units wide, and MODEL.chestSize/backSize turn that into centimetres.
+const REF_BOX = { front: 320, back: 760 };
+function drawAtPrintScale(ctx, side, ed, draw) {
+  const [bw, bx, by] = PRINT_BOX[side][printKind(ed)], k = REF_BOX[side] / bw;
+  ctx.save(); ctx.translate(bx, by); ctx.scale(k, k); ctx.translate(-bx, -by); draw(); ctx.restore();
+}
 function drawChestArt(ctx, ed, cim, forPrint) {
   const city = CITY[ed], sp = SPECIAL[ed];
   if (sp || NEW[ed]) { if (cim) drawFit(ctx, cim, 256, 190, 320, 300, 0); }
@@ -1373,12 +1385,12 @@ function drawBackArt(ctx, ed, cim, forPrint) {
 }
 function drawChestPrint(ed) {
   const { ctx, c } = chestPrint; ctx.clearRect(0, 0, c.width, c.height);
-  drawChestArt(ctx, ed, cityImage(ed), false);
+  drawAtPrintScale(ctx, 'front', ed, () => drawChestArt(ctx, ed, cityImage(ed), false));
   chestPrint.t.needsUpdate = true;
 }
 function drawBackPrint(ed) {
   const { ctx, c } = backPrint; ctx.clearRect(0, 0, c.width, c.height);
-  drawBackArt(ctx, ed, cityImage(ed), false);
+  drawAtPrintScale(ctx, 'back', ed, () => drawBackArt(ctx, ed, cityImage(ed), false));
   backPrint.t.needsUpdate = true;
 }
 // Production print file for one edition: a transparent PNG exactly the size of Gelato's print area,
@@ -1386,10 +1398,6 @@ function drawBackPrint(ed) {
 // layout = { dpi, wCm, hCm, artWCm, cxCm, cyCm }: the artwork's box (see PRINT_BOX) is drawn artWCm wide,
 // centred on (cxCm, cyCm) measured from the area's top-left corner as you look at the garment.
 // Waits for fonts and the drawing first.
-const PRINT_BOX = {   // the box each kind of artwork is fitted into, in design units: width and centre
-  front: { special: [320, 256, 190], new: [320, 256, 190], city: [360, 256, 185], contour: [300, 256, 190] },
-  back:  { special: [760, 512, 440], new: [700, 512, 440], city: [800, 512, 430], contour: [720, 512, 440] },
-};
 async function renderPrintFile(ed, side, layout) {
   await Promise.all(['400 86px "Reenie Beanie"', '500 24px Rubik'].map(f => document.fonts.load(f)));
   let cim = null;
@@ -1400,7 +1408,7 @@ async function renderPrintFile(ed, side, layout) {
   const perCm = layout.dpi / 2.54, c = document.createElement('canvas');
   c.width = Math.round(layout.wCm * perCm); c.height = Math.round(layout.hCm * perCm);
   const ctx = c.getContext('2d');
-  const [bw, bx, by] = PRINT_BOX[side][SPECIAL[ed] ? 'special' : NEW[ed] ? 'new' : CITY[ed] ? 'city' : 'contour'];
+  const [bw, bx, by] = PRINT_BOX[side][printKind(ed)];
   const k = layout.artWCm * perCm / bw;   // pixels per design unit
   ctx.translate(layout.cxCm * perCm, layout.cyCm * perCm); ctx.scale(k, k); ctx.translate(-bx, -by);
   (side === 'back' ? drawBackArt : drawChestArt)(ctx, ed, cim, true);
@@ -1427,10 +1435,13 @@ function redrawGarment() { drawChestPrint(state.ed); drawBackPrint(state.ed); dr
    fitted model (scene units, 0,0 = middle of the hoodie, +x = wearer's left),
    lift moves the whole model up/down, turn rotates it to face the camera.
    ========================================================= */
-// True to size: the model's body is about 1.42 units wide, about 57 cm of real hoodie (0.025 units per cm).
-// chestSize covers the 512 chest square (drawing box 320 wide = 10.5 cm), backSize the 1024 back square
-// (drawing box 700 wide = 27 cm), and the chest sits 9.45 cm left of centre, as in the print files.
-const MODEL = { url: 'models/hoodie.glb', height: 3.6, width: 4.4, lift: -0.2, turn: 0, chest: [0.236, 0.21], back: [0, -0.087], chestSize: 0.42, backSize: 0.98 };
+// True to size: the model's chest is about 1.68 units across, the 56 cm of Spreadconnect's hoodie 20 in M
+// (0.03 units per cm; checked against Spreadconnect's mockups on 10.12.26).
+// Matches the Spreadconnect print files (tools/render-prints.html?target=spreadconnect): chestSize covers the
+// 512 chest square, whose 320-unit box is 8.93 cm (512/320 x 8.93 x 0.03); backSize the 1024 back square, whose
+// 760-unit box is 38.21 cm. The chest box centre sits 11.2 cm left of the centre line, the top of its drawing
+// about 8 cm below the shoulder seam, as on Spreadconnect's mockup.
+const MODEL = { url: 'models/hoodie.glb', height: 3.6, width: 4.4, lift: -0.2, turn: 0, chest: [0.336, 0.42], back: [0, -0.13], chestSize: 0.429, backSize: 1.544 };
 let modelLoaded = false;
 function hideLoadingNote() { const n = document.getElementById('loadingNote'); if (n) { n.classList.add('gone'); setTimeout(() => n.remove(), 500); } }
 function showDrawnHoodie() { hoodie.children.forEach(ch => { ch.visible = true; }); hideLoadingNote(); }

@@ -26,13 +26,28 @@ Start that script first, then open this page through the local preview server.</
 //   allows, with the widest drawings (city maps) 0.5 cm inside its edge. Until 09.12.26 it was 7.5 cm
 //   wide at 7.5 cm, which read as "middle" on this boxy cut; Gelato prints nothing past 15.25 cm.
 // Back: the drawing's box is 27 cm wide (1.75 cm from each edge), centred 17 cm below the area's top.
-const DPI = 300, AREA = { wCm: 30.5, hCm: 40.6 };
-const SPEC = {
-  front: { layout: { dpi: DPI, ...AREA, artWCm: 10.5, cxCm: 15.25 + 9.45, cyCm: 10 },
+const DPI = 300, GELATO_AREA = { wCm: 30.5, hCm: 40.6 };
+const GELATO = {
+  front: { layout: { dpi: DPI, ...GELATO_AREA, artWCm: 10.5, cxCm: 15.25 + 9.45, cyCm: 10 },
            note: 'left chest: drawing about 10.5 cm wide, 9.45 cm left of the centre line (as far left as the area allows) (wearer’s left)' },
-  back:  { layout: { dpi: DPI, ...AREA, artWCm: 27, cxCm: 15.25, cyCm: 17 },
+  back:  { layout: { dpi: DPI, ...GELATO_AREA, artWCm: 27, cxCm: 15.25, cyCm: 17 },
            note: 'centred on the back: drawing about 27 cm wide, centre 17 cm below the top of the area' },
 };
+// ?target=spreadconnect: Spreadconnect hoodie 20 (since 10.12.26). Each file is first drawn on the whole print area
+// (front 389.7 x 280.3 mm, back 389.7 x 489.8 mm), then tools/crop-spreadconnect.py crops it to the drawing and writes
+// each edition's position (mm from the area's top-left) into the manifest. Spreadconnect trims transparent margins
+// and stretches what is left into the given size, so padded files with one fixed position do not work.
+// Sizes are the ones the owner approved on test product 3618128: left chest box 8.93 cm wide, back box 38.2 cm wide
+// (nº 00's back drawing is then 35 cm, Spreadconnect's DD maximum of 35 x 45 cm; the crop script caps others to it).
+const SPREADCONNECT = {
+  front: { layout: { dpi: DPI, wCm: 38.97, hCm: 28.03, artWCm: 8.93, cxCm: 30.69, cyCm: 6.81 },
+           note: 'left chest: drawing box 8.93 cm wide, centre 11.2 cm left of the centre line (wearer’s left)' },
+  back:  { layout: { dpi: DPI, wCm: 38.97, hCm: 48.98, artWCm: 38.21, cxCm: 19.40, cyCm: 19.81 },
+           note: 'centred on the back, as big as Spreadconnect prints (35 cm wide for nº 00)' },
+};
+const TARGET = new URLSearchParams(location.search).get('target') === 'spreadconnect' ? 'spreadconnect' : 'gelato';
+const SPEC = TARGET === 'spreadconnect' ? SPREADCONNECT : GELATO;
+const DIR = TARGET === 'spreadconnect' ? 'spreadconnect/' : '';
 const sides = (new URLSearchParams(location.search).get('side') || 'front,back').split(',');   // ?side=front re-renders fronts only
 const SAVE_URL = 'http://127.0.0.1:5175/save';
 const px = cm => Math.round(cm / 2.54 * DPI);
@@ -46,8 +61,8 @@ document.getElementById('shop').addEventListener('load', async () => {
   const api = w.SP076;
   if (!api || !api.renderPrintFile) { status('The shop page has no renderPrintFile hook.'); return; }
   const eds = only ? only.split(',').map(Number) : api.EDITIONS;   // 1-100 plus city editions past 100
-  const manifest = { dpi: DPI, generated: new Date().toISOString(), sides: {}, editions: [] };
-  for (const [side, s] of Object.entries(SPEC)) manifest.sides[side] = { widthCm: AREA.wCm, heightCm: AREA.hCm, px: [px(AREA.wCm), px(AREA.hCm)], layout: s.layout, note: s.note };
+  const manifest = { target: TARGET, dpi: DPI, generated: new Date().toISOString(), sides: {}, editions: [] };
+  for (const [side, s] of Object.entries(SPEC)) manifest.sides[side] = { widthCm: s.layout.wCm, heightCm: s.layout.hCm, px: [px(s.layout.wCm), px(s.layout.hCm)], layout: s.layout, position: s.position || null, note: s.note };
   let done = 0;
   try {
     for (const ed of eds) {
@@ -57,7 +72,7 @@ document.getElementById('shop').addEventListener('load', async () => {
       for (const side of Object.keys(SPEC).filter(x => sides.includes(x))) {
         const canvas = await api.renderPrintFile(ed, side, SPEC[side].layout);
         const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-        const name = `${side}/SP076-${pad(ed)}-${side}.png`;
+        const name = `${DIR}${side}/SP076-${pad(ed)}-${side}.png`;
         const res = await fetch(`${SAVE_URL}?name=${encodeURIComponent(name)}`, { method: 'POST', body: blob });
         if (!res.ok) throw new Error(`saving ${name} failed: ${res.status}`);
         entry.files[side] = name;
@@ -68,10 +83,10 @@ document.getElementById('shop').addEventListener('load', async () => {
       status(`Rendered ${++done} of ${eds.length}`);
     }
     if (only) {   // a partial run keeps the other editions' entries from the last manifest
-      const old = await fetch('../prints/manifest.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+      const old = await fetch(`../prints/${DIR}manifest.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
       if (old) manifest.editions = old.editions.filter(e => !eds.includes(e.edition)).concat(manifest.editions).sort((a, b) => a.edition - b.edition);
     }
-    const res = await fetch(`${SAVE_URL}?name=manifest.json`, { method: 'POST', body: JSON.stringify(manifest, null, 2) });
+    const res = await fetch(`${SAVE_URL}?name=${DIR}manifest.json`, { method: 'POST', body: JSON.stringify(manifest, null, 2) });
     if (!res.ok) throw new Error('saving manifest failed');
     status(`Done: ${done} editions, ${done * 2} files.`);
     document.title = 'DONE';

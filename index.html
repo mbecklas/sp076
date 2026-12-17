@@ -546,7 +546,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       <div class="top-mid">
         <div>archive 01<br><span>premium hoodie</span></div>
         <div class="opt">102 pieces<br><span>102 different prints</span></div>
-        <div class="opt">released<br><span>20.11.26</span></div>
+        <div class="opt">released<br><span>01.01.27</span></div>
       </div>
       <div class="top-right">
         <div class="left"><b id="stockNum">14</b><span class="lw"> of 102</span> left</div>
@@ -1322,10 +1322,10 @@ const CITY = {
   "src": ""
  }
 };
-// One-off pieces outside the 100 (not for sale): nº 00/00 is the owner's test hoodie with the
-// hand-drawn blob. Only shown with ?ed=0; art is drawn in bone on a transparent PNG.
-// checkout: the number the shop backend knows it by (101 is its test number, drafts only).
-const SPECIAL = { 0: { art: 'art/00-blob.png', label: '00', name: 'hand-drawn blob', checkout: 101 } };
+// One-off pieces outside the 100 (not for sale), e.g. { 0: { art, label: '00', name, checkout: 101 } }:
+// shown only with ?ed=N; checkout is the number the shop backend knows it by. Empty since 17.12.26, when
+// the owner took nº 00/00 (art/00-blob.png, test number 101) off the site.
+const SPECIAL = {};
 // New drawings replacing the generated contour, one per edition (cities keep their metro map).
 // Edition -> drawing number; art is art/new-NN.png (bone lines on transparent, about 3600 px).
 // Files and this list say "new" so it's clear which numbers are already updated.

@@ -171,6 +171,8 @@ body.loud .likefx .lword{background:var(--l2);color:var(--paper)}
 .soon[hidden]{display:none}
 .soon b{font:800 19px/1 var(--sans);letter-spacing:-.02em}
 .soon span{font:400 24px/1 var(--hand);color:var(--paper)}
+/* short desktop screens: the notice sits beside the price, so the buy box keeps its height */
+@media (max-height:800px) and (min-width:861px){ .buy{position:relative} .soon{position:absolute;right:calc(100% + 14px);top:-4px;margin:0;white-space:nowrap} }
 .cta:disabled,.cta:disabled:hover{background:transparent;color:var(--ink);border:2px dashed var(--ink);cursor:not-allowed;transform:none}
 
 /* ---------- number ruler ---------- */

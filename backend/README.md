@@ -156,6 +156,18 @@ Without it, no customer emails are sent. Code: `src/mail.js` (sending), `src/ema
 - On Windows, stop `wrangler dev` with Ctrl+C in its own terminal. Killing it any other way can leave
   `workerd.exe` running on port 8787, which makes the next run hang.
 
+## Release lock
+
+`SALES_OPEN` in `wrangler.toml` is when checkout opens. Before that the Worker refuses every checkout, and
+the site shows the opening time on the check-out button (visitors can already fill their crate). The page
+unlocks by itself at that moment. Set it to `"closed"` as an off switch, or `""` for always open, then deploy.
+Payments already under way still go through: the lock only stops new checkouts.
+
+To place a real order before the opening:
+1. From this folder: `npx wrangler secret put EARLY_ACCESS_KEY`, and enter a long random word of your own.
+2. Open `https://sp076.com/#early=THAT-WORD` once. That browser can then check out early.
+3. After the opening: `npx wrangler secret delete EARLY_ACCESS_KEY`.
+
 ## Going live
 
 1. Swap in Stripe live keys and the live webhook secret.

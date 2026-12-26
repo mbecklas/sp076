@@ -49,6 +49,21 @@ function shippingFor(zone, env) {
 const pricing = env => ({ currency: env.CURRENCY, price: Number(env.PRICE_CENTS),
   shipEU: Number(env.SHIPPING_EU_CENTS), shipWorld: Number(env.SHIPPING_WORLD_CENTS) });
 
+// The release lock. SALES_OPEN is when checkout opens, e.g. "2027-01-01T00:00:00+01:00". Not set = open.
+// Anything that isn't a date (such as "closed") keeps checkout shut, so a typo can never open the shop early.
+function salesState(env, t = now()) {
+  const v = String(env.SALES_OPEN || '').trim();
+  if (!v) return { open: true, opensAt: null };
+  const at = Math.floor(Date.parse(v) / 1000);
+  return Number.isFinite(at) ? { open: t >= at, opensAt: at } : { open: false, opensAt: null };
+}
+// The owner can check out before the opening with the EARLY_ACCESS_KEY secret (for a real test order).
+// Hashing both sides first keeps the comparison from leaking the key. No secret set = nobody gets in early.
+async function hasEarlyAccess(key, env) {
+  if (!env.EARLY_ACCESS_KEY || typeof key !== 'string' || !key) return false;
+  return await sha256(key) === await sha256(env.EARLY_ACCESS_KEY);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -85,7 +100,7 @@ async function listEditions(env) {
   const sold = results.filter(r => r.status === 'sold').map(r => r.id);
   const held = results.filter(r => r.status === 'reserved').map(r => r.id);
   return json({ total: TOTAL_EDITIONS, sold, held, available: TOTAL_EDITIONS - sold.length - held.length, pricing: pricing(env),
-    soldOutSizes: await soldOutSizes(env) }, 200, { 'Cache-Control': 'no-store' });
+    soldOutSizes: await soldOutSizes(env), sales: { ...salesState(env, t), now: t } }, 200, { 'Cache-Control': 'no-store' });
 }
 
 /* ------------------------------------------------------------------ checkout */
@@ -110,7 +125,12 @@ function parseCart(body, env) {
 }
 
 async function startCheckout(request, env) {
-  const body = await request.json().catch(() => ({}));
+  const body = await request.json().catch(() => ({})) || {};
+  const sales = salesState(env);
+  if (!sales.open && !(await hasEarlyAccess(body.early, env))) {
+    return json({ error: sales.opensAt ? 'The shop isn’t open yet. Your crate stays as it is until then.' : 'The shop is closed right now.',
+      sales: { ...sales, now: now() } }, 403);
+  }
   const cart = parseCart(body, env);
   if (cart.error) return json({ error: cart.error }, 400);
   const { items } = cart;
@@ -626,4 +646,4 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-export { parseCart, sessionItems, shippingFor, formEncode, verifyStripeSignature, hmacHex, timingSafeEqual, parseMessage, buildNoteEmail, buildOwnerEmail, saleAlert };
+export { salesState, hasEarlyAccess, parseCart, sessionItems, shippingFor, formEncode, verifyStripeSignature, hmacHex, timingSafeEqual, parseMessage, buildNoteEmail, buildOwnerEmail, saleAlert };

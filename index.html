@@ -809,6 +809,8 @@ const EDITIONS = [...Array.from({ length: 100 }, (_, i) => i + 1), ...EXTRA];
 const TOTAL = EDITIONS.length;
 // Prices in cents. The live shop sends its own (GET /api/editions -> pricing), so the page always matches Stripe.
 let SHOP = { price: 6000, shipEU: 600, shipWorld: 1000 };
+// The release lock, sent by the live shop: { open, opensAt }. The Worker enforces it; the page only shows it.
+let SALES = { open: true, opensAt: null };
 const isEdition = n => EDITIONS.includes(n);
 const of100 = (txt, n) => n <= 100 ? `${txt}/100` : txt;   // nº 042/100, but nº 210 has no fraction
 const SEED_AVAILABLE = [3, 9, 17, 23, 31, 38, 42, 47, 56, 64, 71, 76, 88, 96, 210, 212]; // demo stock
@@ -2017,6 +2019,20 @@ const liveCrate = () => crate.filter(it => !unavailable(it.ed));
 const MINE_KEY = 'sp076-mine', PENDING_KEY = 'sp076-pending';
 const readLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const writeLS = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+// Before the release the crate fills up but can't check out. The owner's early key comes in once as #early=…
+// (the part after # is never sent to a server) and is kept in this browser.
+const EARLY_KEY = 'sp076-early', HOLD_NOTE = $('#crateHold').textContent;
+const earlyIn = /^#early=(.+)$/.exec(location.hash);
+if (earlyIn) { writeLS(EARLY_KEY, decodeURIComponent(earlyIn[1])); history.replaceState(null, '', location.pathname + location.search); }
+const earlyKey = () => { const v = readLS(EARLY_KEY); return typeof v === 'string' ? v : ''; };
+const shopOpen = () => SALES.open || !!earlyKey();
+const opensTxt = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(SALES.opensAt * 1000)).map(x => [x.type, x.value]));
+  return `${p.day} ${p.month}, ${p.hour}:${p.minute}`;
+};
+const lockNote = () => (SALES.opensAt ? `Check out opens ${opensTxt()}, Dutch time. ` : '') + 'Your crate stays in this browser until then. Nothing is held: each number exists once, first to check out gets it.';
+
 let mine = new Set([].concat(readLS(MINE_KEY, [])).filter(Number.isInteger));
 const isMine = n => mine.has(n) && state.sold.has(n);
 function markMine(eds) {
@@ -2087,8 +2103,10 @@ function renderCrate() {
   $('#cItems').textContent = `${k} hoodie${k === 1 ? '' : 's'}`; $('#cSub').textContent = '€' + cents2(SHOP.price * k);
   $('#cShip').textContent = state.zone ? '€' + cents2(ship) : 'tick where ↑'; $('#cTotal').textContent = '€' + cents2(total);
   const mixed = crate.some(it => SPECIAL[it.ed]) && n > 1;
-  $('#crateGo').disabled = !k || crateBusy || mixed;
-  if (!crateBusy) $('#crateGoLbl').textContent = !k ? 'nothing left to check out' : `check out${k > 1 ? ` ${k} hoodies` : ''}, ${money(total)}`;
+  const locked = !shopOpen();
+  $('#crateGo').disabled = !k || crateBusy || mixed || locked;
+  $('#crateHold').textContent = locked ? lockNote() : !SALES.open ? `early access is on in this browser. ${HOLD_NOTE}` : HOLD_NOTE;
+  if (!crateBusy) $('#crateGoLbl').textContent = !k ? 'nothing left to check out' : locked ? (SALES.opensAt ? `opens ${opensTxt()}` : 'the shop is closed right now') : `check out${k > 1 ? ` ${k} hoodies` : ''}, ${money(total)}`;
   if (mixed) $('#crateNote').textContent = 'the test piece checks out on its own';
   else if (k && crate.some(it => unavailable(it.ed) && !isMine(it.ed) && !pendingEds().includes(it.ed)) && !$('#crateNote').textContent) $('#crateNote').textContent = 'the crossed-out ones stay behind';
 }
@@ -2171,7 +2189,7 @@ $('#cta').addEventListener('click', () => {
 // check out the whole crate
 $('#crateGo').addEventListener('click', async () => {
   const live = liveCrate();
-  if (!live.length || crateBusy) return;
+  if (!live.length || crateBusy || !shopOpen()) return;
   if (!state.zone) { shake($('#ship')); $('#crateNote').textContent = 'tick where it ships to ↑'; return; }
   $('#crateNote').textContent = '';
   if (!API) {                                            // demo: the prototype order form
@@ -2181,11 +2199,12 @@ $('#crateGo').addEventListener('click', async () => {
   }
   crateBusy = true; $('#crateGo').disabled = true; $('#crateGoLbl').textContent = 'opening checkout…';
   try {
-    const { url } = await api('/api/checkout', { items: live.map(it => ({ edition: checkoutNo(it.ed), size: it.size })), zone: state.zone });
+    const { url } = await api('/api/checkout', { items: live.map(it => ({ edition: checkoutNo(it.ed), size: it.size })), zone: state.zone, ...(earlyKey() ? { early: earlyKey() } : {}) });
     const sid = (String(url).match(/cs_(?:test|live)_[A-Za-z0-9]+/) || [])[0];
     if (sid) writeLS(PENDING_KEY, { sid, eds: live.map(it => it.ed), at: Date.now() });   // see checkPending
     location.href = url;                                   // Stripe's payment page
   } catch (err) {
+    if (err.status === 403) writeLS(EARLY_KEY, null);      // still locked: the early key was wrong or is gone
     crateBusy = false; $('#crateNote').textContent = err.message;
     await loadStock(); renderCrate();
   }
@@ -2308,11 +2327,20 @@ async function api(path, body) {
   if (!res.ok) throw Object.assign(new Error(data.error || 'The shop could not be reached. Try again in a moment.'), { status: res.status });
   return data;
 }
+// Timed by the shop's clock (sales.now), so a wrong clock on the visitor's side doesn't matter.
+let salesTimer = 0;
+function setSales(s) {
+  SALES = s || { open: true, opensAt: null };
+  clearTimeout(salesTimer);
+  const wait = SALES.open || !SALES.opensAt ? 0 : (SALES.opensAt - SALES.now) * 1000;
+  if (wait > 0 && wait < 864e5) salesTimer = setTimeout(loadStock, wait + 500);   // unlock on the dot
+}
 async function loadStock() {
   try {
     const d = await api('/api/editions');
     state.sold = new Set(d.sold); state.held = new Set(d.held);
     if (d.pricing && d.pricing.price) SHOP = d.pricing;
+    setSales(d.sales);
     SOLD_OUT = new Set(d.soldOutSizes || []); renderSizes(); renderCrate();
     renderShip(); renderUI(false); redrawGarment();
     checkPending();

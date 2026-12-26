@@ -56,6 +56,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .top-mid{flex:1;display:flex;gap:34px;font:500 14px/1.3 var(--sans)}
 .top-mid span{color:var(--grey);font-weight:300}
+@media (min-width:1300px){ .top-mid > div{white-space:nowrap} }
 .top-right{display:flex;align-items:center;gap:24px;font-size:14px}
 .left b{font:800 19px var(--sans)}
 .dub{display:flex;align-items:center;gap:12px;height:52px;padding:0 14px 0 8px;border:2.5px solid var(--ink);background:var(--paper)}
@@ -554,7 +555,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
       <div class="top-mid">
         <div>archive 01<br><span>premium hoodie</span></div>
         <div class="opt">102 pieces<br><span>102 different prints</span></div>
-        <div class="opt">released<br><span>01.01.27</span></div>
+        <div class="opt">release<br><span>coming soon</span></div>
       </div>
       <div class="top-right">
         <div class="left"><b id="stockNum">14</b><span class="lw"> of 102</span> left</div>

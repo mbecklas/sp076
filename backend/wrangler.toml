@@ -22,7 +22,8 @@ WORKER_URL = "https://api.sp076.com"
 # The release lock: checkout refuses every order before this moment (Dutch winter time, +01:00).
 # "closed" shuts the shop until further notice; "" opens it straight away. Deploy after changing it.
 # The owner can order earlier with the EARLY_ACCESS_KEY secret (see README, "Release lock").
-SALES_OPEN = "2027-01-01T00:00:00+01:00"
+# "closed" until Stripe is live (it needs the KvK number); it was "2027-01-01T00:00:00+01:00".
+SALES_OPEN = "closed"
 PRICE_CENTS = "6000"
 CURRENCY = "eur"
 # Shipping in two zones. The buyer ticks one on the site ("EU + UK" or "other"), and Stripe's

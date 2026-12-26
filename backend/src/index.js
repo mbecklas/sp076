@@ -128,7 +128,7 @@ async function startCheckout(request, env) {
   const body = await request.json().catch(() => ({})) || {};
   const sales = salesState(env);
   if (!sales.open && !(await hasEarlyAccess(body.early, env))) {
-    return json({ error: sales.opensAt ? 'The shop isn’t open yet. Your crate stays as it is until then.' : 'The shop is closed right now.',
+    return json({ error: sales.opensAt ? 'The shop isn’t open yet. Your crate stays as it is until then.' : 'Sales start soon. Your crate stays as it is until then.',
       sales: { ...sales, now: now() } }, 403);
   }
   const cart = parseCart(body, env);

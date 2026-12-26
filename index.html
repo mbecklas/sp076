@@ -166,6 +166,12 @@ body.loud .likefx .lword{background:var(--l2);color:var(--paper)}
 .cta:active{transform:translateY(2px)}
 .cta.disabled{background:transparent;color:var(--grey);border:2px dashed var(--grey);cursor:not-allowed}
 .small{margin-top:8px;font:300 13px/1.4 var(--sans);color:var(--grey)}
+/* "not for sale yet": a black slab stuck on slightly crooked, like a sticker on a flyer */
+.soon{align-self:flex-start;display:flex;flex-direction:column;gap:4px;background:var(--ink);color:var(--paper);padding:9px 14px 10px;margin:0 0 14px;transform:rotate(-1.5deg)}
+.soon[hidden]{display:none}
+.soon b{font:800 19px/1 var(--sans);letter-spacing:-.02em}
+.soon span{font:400 24px/1 var(--hand);color:var(--paper)}
+.cta:disabled,.cta:disabled:hover{background:transparent;color:var(--ink);border:2px dashed var(--ink);cursor:not-allowed;transform:none}
 
 /* ---------- number ruler ---------- */
 .foot{position:absolute;left:var(--pad);right:var(--pad);bottom:var(--pad);height:76px;display:flex;align-items:stretch;gap:12px}
@@ -610,6 +616,7 @@ legend{font:700 16px var(--sans);margin-bottom:6px}
         </span>
       </button>
       <div class="buy">
+        <div class="soon" id="soon" role="status" hidden><b>not for sale yet</b><span id="soonTxt">sales start soon</span></div>
         <div class="price" id="price">€60<small>+ shipping</small></div>
         <div class="sizes" id="sizes" role="radiogroup" aria-label="Size">
           <button class="size" aria-pressed="false" data-size="S">S</button>
@@ -809,12 +816,13 @@ const EDITIONS = [...Array.from({ length: 100 }, (_, i) => i + 1), ...EXTRA];
 const TOTAL = EDITIONS.length;
 // Prices in cents. The live shop sends its own (GET /api/editions -> pricing), so the page always matches Stripe.
 let SHOP = { price: 6000, shipEU: 600, shipWorld: 1000 };
-// The release lock, sent by the live shop: { open, opensAt }. The Worker enforces it; the page only shows it.
-let SALES = { open: true, opensAt: null };
 const isEdition = n => EDITIONS.includes(n);
 const of100 = (txt, n) => n <= 100 ? `${txt}/100` : txt;   // nº 042/100, but nº 210 has no fraction
 const SEED_AVAILABLE = [3, 9, 17, 23, 31, 38, 42, 47, 56, 64, 71, 76, 88, 96, 210, 212]; // demo stock
 const API = (document.querySelector('meta[name="sp076-api"]').content || '').replace(/\/+$/, '');   // live shop if set
+// The release lock, sent by the live shop: { open, opensAt }. The Worker enforces it; the page shows it.
+// The live page starts locked and stays locked if the shop can't be reached; demo mode (no API) is open.
+let SALES = API ? { open: false, opensAt: null } : { open: true, opensAt: null };
 const state = { ed: 76, size: null, zone: '', sold: new Set(), held: new Set(), view: 'front', drawerOpen: false, noteOpen: false, sheetOpen: false, crateOpen: false, bookOpen: false };
 if (!API) for (const i of EDITIONS) if (!SEED_AVAILABLE.includes(i)) state.sold.add(i);   // demo stock
 const edParam = new URLSearchParams(location.search).get('ed');
@@ -1948,9 +1956,14 @@ function renderUI(stampAnim) {
     : s
     ? `<span class="stamp${stampAnim ? ' stamp-in' : ''}">${isMine(ed) ? 'yours' : 'sold'}<small>nº ${ed > 100 ? p : `${p} / 100`}</small></span>`
     : `<span class="avail">Available. Only one exists.</span>`;
-  const cta = $('#cta'), mine = inCrate(ed) && !s; cta.classList.toggle('disabled', s); cta.classList.toggle('in', mine); cta.setAttribute('aria-disabled', s);
+  // Before sales open, the button only opens a crate filled earlier; adding is off (not just greyed).
+  const cta = $('#cta'), mine = inCrate(ed) && !s, held = state.held.has(ed) && !state.sold.has(ed), locked = !shopOpen() && !mine;
+  cta.classList.toggle('disabled', s); cta.classList.toggle('in', mine); cta.setAttribute('aria-disabled', s);
+  cta.disabled = locked && !s && !held;
   $('#ctaLbl').textContent = mine ? `in your crate ✓  view it`
-    : sp ? (s ? `nº ${p}/${p} is not for sale` : `add test piece ${p}/${p}`) : state.held.has(ed) && !state.sold.has(ed) ? `nº ${p} is on hold` : s ? (isMine(ed) ? `nº ${p} is yours ✓` : `nº ${p} is sold`) : `add nº ${p} to crate`;
+    : sp ? (s ? `nº ${p}/${p} is not for sale` : `add test piece ${p}/${p}`) : held ? `nº ${p} is on hold` : s ? (isMine(ed) ? `nº ${p} is yours ✓` : `nº ${p} is sold`)
+    : locked ? (SALES.opensAt ? `sales open ${opensTxt()}` : 'sales start soon') : `add nº ${p} to crate`;
+  renderSoon();
   ['#stockNum', '#leftNum2', '#leftNum3'].forEach(id => $(id).textContent = remaining());
   [...ruler.querySelectorAll('.tk')].forEach(t => t.classList.toggle('sold', isSold(+t.dataset.n)));
   placeMarker();
@@ -2029,9 +2042,16 @@ const shopOpen = () => SALES.open || !!earlyKey();
 const opensTxt = () => {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date(SALES.opensAt * 1000)).map(x => [x.type, x.value]));
-  return `${p.day} ${p.month}, ${p.hour}:${p.minute}`;
+  return `${p.day} ${p.month.toLowerCase()}, ${p.hour}:${p.minute}`;
 };
-const lockNote = () => (SALES.opensAt ? `Check out opens ${opensTxt()}, Dutch time. ` : '') + 'Your crate stays in this browser until then. Nothing is held: each number exists once, first to check out gets it.';
+// The notice above the price: shown until sales open (with the owner's early key it says so instead).
+function renderSoon() {
+  const n = $('#soon'); if (!n) return;
+  n.hidden = SALES.open;
+  $('#soonTxt').textContent = earlyKey() ? 'early access is on in this browser'
+    : SALES.opensAt ? `sales open ${opensTxt()}, dutch time` : 'sales start soon';
+}
+const lockNote = () => (SALES.opensAt ? `Check out opens ${opensTxt()}, Dutch time. ` : '') + `Your crate stays in this browser until ${SALES.opensAt ? 'then' : 'sales start'}. Nothing is held: each number exists once, first to check out gets it.`;
 
 let mine = new Set([].concat(readLS(MINE_KEY, [])).filter(Number.isInteger));
 const isMine = n => mine.has(n) && state.sold.has(n);
@@ -2106,7 +2126,7 @@ function renderCrate() {
   const locked = !shopOpen();
   $('#crateGo').disabled = !k || crateBusy || mixed || locked;
   $('#crateHold').textContent = locked ? lockNote() : !SALES.open ? `early access is on in this browser. ${HOLD_NOTE}` : HOLD_NOTE;
-  if (!crateBusy) $('#crateGoLbl').textContent = !k ? 'nothing left to check out' : locked ? (SALES.opensAt ? `opens ${opensTxt()}` : 'the shop is closed right now') : `check out${k > 1 ? ` ${k} hoodies` : ''}, ${money(total)}`;
+  if (!crateBusy) $('#crateGoLbl').textContent = !k ? 'nothing left to check out' : locked ? (SALES.opensAt ? `opens ${opensTxt()}` : 'sales start soon') : `check out${k > 1 ? ` ${k} hoodies` : ''}, ${money(total)}`;
   if (mixed) $('#crateNote').textContent = 'the test piece checks out on its own';
   else if (k && crate.some(it => unavailable(it.ed) && !isMine(it.ed) && !pendingEds().includes(it.ed)) && !$('#crateNote').textContent) $('#crateNote').textContent = 'the crossed-out ones stay behind';
 }
@@ -2177,7 +2197,7 @@ function flyToCrate() {
 $('#cta').addEventListener('click', () => {
   const ed = state.ed;
   if (inCrate(ed) && !unavailable(ed)) { openCrate(true); return; }
-  if (unavailable(ed)) return;
+  if (unavailable(ed) || !shopOpen()) return;
   if (!state.size) { shake($('#sizes')); $('#needNote').textContent = 'pick a size first ↑'; return; }
   if (crate.length >= MAX_CRATE) { $('#needNote').textContent = `crate’s full: ${MAX_CRATE} per order`; return; }
   if (SPECIAL[ed] ? crate.length : crate.some(it => SPECIAL[it.ed])) { $('#needNote').textContent = 'the test piece checks out on its own'; return; }
